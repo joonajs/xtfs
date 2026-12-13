@@ -1,0 +1,175 @@
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/jetbrains-mono";
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+:root {
+  --bg: #08080a;
+  --bg-elevated: rgba(8, 8, 10, 0.86);
+  --surface-1: #101014;
+  --surface-2: #17171d;
+  --surface-3: #22222a;
+  --surface-panel: rgba(14, 14, 18, 0.92);
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.17);
+  --text: #f4f4f6;
+  --text-muted: #9898a3;
+  --text-subtle: #6b6b76;
+  --ink-btn-bg: #f4f4f6;
+  --ink-btn-fg: #08080a;
+  --accent: #ff4500;
+  --accent-hover: #ff581a;
+  --accent-soft: rgba(255, 69, 0, 0.11);
+  --accent-border: rgba(255, 69, 0, 0.38);
+  --accent-text: #ff6b35;
+  --live: #22e59b;
+  --warn: #f0a800;
+  --shadow-card: 0 1px 0 0 rgba(255, 255, 255, 0.03) inset, 0 8px 24px -14px rgba(0, 0, 0, 0.72);
+  --shadow-float: 0 16px 40px -12px rgba(0, 0, 0, 0.85), 0 0 0 1px var(--border-strong);
+  --shadow-popover: 0 12px 32px -8px rgba(0, 0, 0, 0.8), 0 0 0 1px var(--border-strong);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #f3f2ee;
+    --bg-elevated: rgba(243, 242, 238, 0.88);
+    --surface-1: #ffffff;
+    --surface-2: #ecebe6;
+    --surface-3: #dfded8;
+    --surface-panel: rgba(255, 255, 255, 0.94);
+    --border: rgba(10, 10, 14, 0.1);
+    --border-strong: rgba(10, 10, 14, 0.2);
+    --text: #0d0d10;
+    --text-muted: #585862;
+    --text-subtle: #787884;
+    --ink-btn-bg: #0d0d10;
+    --ink-btn-fg: #fafaf8;
+    --accent: #e03c00;
+    --accent-hover: #f24505;
+    --accent-soft: rgba(224, 60, 0, 0.08);
+    --accent-border: rgba(224, 60, 0, 0.34);
+    --accent-text: #c93500;
+    --live: #15803d;
+    --warn: #b47800;
+    --shadow-card: 0 1px 2px rgba(10, 10, 14, 0.05);
+    --shadow-float: 0 14px 36px -12px rgba(10, 10, 14, 0.18), 0 0 0 1px var(--border-strong);
+    --shadow-popover: 0 10px 26px -6px rgba(10, 10, 14, 0.15), 0 0 0 1px var(--border-strong);
+  }
+}
+
+:root[data-theme="light"] {
+  --bg: #f3f2ee;
+  --bg-elevated: rgba(243, 242, 238, 0.88);
+  --surface-1: #ffffff;
+  --surface-2: #ecebe6;
+  --surface-3: #dfded8;
+  --surface-panel: rgba(255, 255, 255, 0.94);
+  --border: rgba(10, 10, 14, 0.1);
+  --border-strong: rgba(10, 10, 14, 0.2);
+  --text: #0d0d10;
+  --text-muted: #585862;
+  --text-subtle: #787884;
+  --ink-btn-bg: #0d0d10;
+  --ink-btn-fg: #fafaf8;
+  --accent: #e03c00;
+  --accent-hover: #f24505;
+  --accent-soft: rgba(224, 60, 0, 0.08);
+  --accent-border: rgba(224, 60, 0, 0.34);
+  --accent-text: #c93500;
+  --live: #15803d;
+  --warn: #b47800;
+  --shadow-card: 0 1px 2px rgba(10, 10, 14, 0.05);
+  --shadow-float: 0 14px 36px -12px rgba(10, 10, 14, 0.18), 0 0 0 1px var(--border-strong);
+  --shadow-popover: 0 10px 26px -6px rgba(10, 10, 14, 0.15), 0 0 0 1px var(--border-strong);
+}
+
+html,
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  min-height: 100dvh;
+  overflow-x: hidden;
+}
+
+::selection {
+  background-color: var(--accent-soft);
+  color: var(--text);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.card-surface {
+  background-color: var(--surface-1);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.card-surface:hover {
+  border-color: var(--border-strong);
+}
+
+.panel-surface {
+  background-color: var(--surface-panel);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--border-strong);
+}
+
+.btn-primary {
+  background-color: var(--ink-btn-bg);
+  color: var(--ink-btn-fg);
+}
+
+.btn-primary:hover {
+  opacity: 0.9;
+}
+
+.btn-accent {
+  background-color: var(--accent);
+  color: #ffffff;
+}
+
+.btn-accent:hover {
+  background-color: var(--accent-hover);
+}
+
+.card-actions {
+  opacity: 0.65;
+  transition: opacity 140ms ease;
+}
+
+.group:hover .card-actions,
+.group:focus-within .card-actions {
+  opacity: 1;
+}
+
+@media (hover: none), (max-width: 640px) {
+  .card-actions {
+    opacity: 1;
+  }
+}
+
+.code-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.code-scroll::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 2px;
+}
+
+.code-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
