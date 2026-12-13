@@ -29,6 +29,8 @@ export function TextCard({
   item,
   nowMs,
   readOnly = false,
+  compact = false,
+  isSelf = false,
   onCopy,
   onDelete,
   onRevealBurnText,
@@ -36,6 +38,8 @@ export function TextCard({
   item: RoomItem;
   nowMs: number;
   readOnly?: boolean;
+  compact?: boolean;
+  isSelf?: boolean;
   onCopy: (text: string, label?: string) => void;
   onDelete: (id: string) => void;
   onRevealBurnText: (item: RoomItem) => Promise<string | null>;
@@ -59,17 +63,19 @@ export function TextCard({
       setRevealing(false);
     };
 
+    const shellClass = compact ? 'p-3' : 'p-4';
+
     return (
-      <CardShell itemId={item.id} burn>
-        <div className="mb-3">
+      <CardShell itemId={item.id} burn className={shellClass}>
+        <div className="mb-2.5">
           <BurnBadge label="One-time note" />
         </div>
-        <div className="rounded-[3px] border border-dashed border-[var(--accent-border)] bg-[var(--surface-2)]/70 p-3.5">
+        <div className="rounded-[3px] border border-dashed border-[var(--accent-border)] bg-[var(--surface-2)]/70 p-3">
           <div className="space-y-2 opacity-50" aria-hidden="true">
             <div className="h-2 w-4/5 rounded-[1px] bg-[var(--surface-3)]" />
             <div className="h-2 w-3/5 rounded-[1px] bg-[var(--surface-3)]" />
           </div>
-          <div className="mt-3.5 flex items-center justify-between gap-2">
+          <div className="mt-3 flex items-center justify-between gap-2">
             <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
               {formatBytes(item.size)} hidden
             </span>
@@ -89,12 +95,15 @@ export function TextCard({
           nowMs={nowMs}
           hideDownload
           readOnly={readOnly}
+          compact={compact}
+          isSelf={isSelf}
           onDelete={onDelete}
         />
       </CardShell>
     );
   }
 
+  const shellClass = compact ? 'p-3' : 'p-4';
   const bodyText = item.text ?? '';
   const classification = classifyText(bodyText);
 
@@ -107,7 +116,7 @@ export function TextCard({
 
   if (classification.kind === 'url') {
     return (
-      <CardShell itemId={item.id}>
+      <CardShell itemId={item.id} className={shellClass}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
@@ -138,6 +147,8 @@ export function TextCard({
           nowMs={nowMs}
           copyValue={classification.url.href}
           readOnly={readOnly}
+          compact={compact}
+          isSelf={isSelf}
           onCopy={(v) => onCopy(v, 'Link copied')}
           onDelete={onDelete}
         />
@@ -151,7 +162,7 @@ export function TextCard({
     const isLong = lines.length > 9 || codeText.length > 420;
 
     return (
-      <CardShell itemId={item.id}>
+      <CardShell itemId={item.id} className={shellClass}>
         <div className="overflow-hidden rounded-[3px] border border-[var(--border)] bg-[var(--surface-2)]">
           <div className="flex items-center justify-between border-b border-[var(--border)] px-3 py-1.5">
             <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-subtle)]">
@@ -229,7 +240,14 @@ export function TextCard({
           </button>
         )}
 
-        <CardMeta item={item} nowMs={nowMs} readOnly={readOnly} onDelete={onDelete} />
+        <CardMeta
+          item={item}
+          nowMs={nowMs}
+          readOnly={readOnly}
+          compact={compact}
+          isSelf={isSelf}
+          onDelete={onDelete}
+        />
       </CardShell>
     );
   }
@@ -238,11 +256,11 @@ export function TextCard({
   const isLongNote = noteLines.length > 8 || bodyText.length > 420;
 
   return (
-    <CardShell itemId={item.id}>
+    <CardShell itemId={item.id} className={shellClass}>
       <p
-        className={`whitespace-pre-wrap break-words text-sm leading-relaxed text-[var(--text)] ${
-          !expanded && isLongNote ? 'line-clamp-8' : ''
-        }`}
+        className={`whitespace-pre-wrap break-words ${
+          compact ? 'text-[13px] leading-relaxed' : 'text-sm leading-relaxed'
+        } text-[var(--text)] ${!expanded && isLongNote ? 'line-clamp-8' : ''}`}
       >
         {bodyText}
       </p>
@@ -270,6 +288,8 @@ export function TextCard({
         nowMs={nowMs}
         copyValue={bodyText}
         readOnly={readOnly}
+        compact={compact}
+        isSelf={isSelf}
         onCopy={(v) => onCopy(v, 'Text copied')}
         onDelete={onDelete}
       />

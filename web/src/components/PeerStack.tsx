@@ -25,12 +25,14 @@ export function PeerStack({
   myDevice,
   connectionState,
   onRenameDevice,
+  popoverAlign = 'responsive',
 }: {
   peers: Peer[];
   myPeerId: string;
   myDevice: string;
   connectionState: 'connected' | 'reconnecting';
   onRenameDevice: (name: string) => void;
+  popoverAlign?: 'left' | 'right' | 'responsive';
 }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -107,7 +109,13 @@ export function PeerStack({
         <div
           role="dialog"
           aria-label="Connected devices"
-          className="absolute left-0 md:left-auto md:right-0 top-full z-40 mt-1.5 w-64 rounded-[4px] bg-[var(--surface-1)] p-1.5 shadow-[var(--shadow-popover)]"
+          className={`absolute top-full z-40 mt-1.5 w-64 rounded-[4px] bg-[var(--surface-1)] p-1.5 shadow-[var(--shadow-popover)] ${
+            popoverAlign === 'left'
+              ? 'left-0'
+              : popoverAlign === 'right'
+                ? 'right-0'
+                : 'left-0 md:left-auto md:right-0'
+          }`}
         >
           <div className="px-2 py-1.5 font-mono text-[10px] uppercase tracking-wider text-[var(--text-subtle)]">
             Connected ({count})

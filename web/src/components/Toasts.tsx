@@ -2,11 +2,20 @@ import { AnimatePresence, motion } from 'motion/react';
 import { AlertCircle, Check, Flame } from 'lucide-react';
 import type { ToastMessage } from '../lib/types';
 
-export function Toasts({ toasts }: { toasts: ToastMessage[] }) {
+export function Toasts({
+  toasts,
+  rightOffsetPx = 0,
+}: {
+  toasts: ToastMessage[];
+  rightOffsetPx?: number;
+}) {
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 bottom-20 z-40 flex flex-col items-center gap-2 px-4 sm:bottom-24"
+      style={rightOffsetPx > 0 ? { right: rightOffsetPx } : undefined}
+      className={`pointer-events-none fixed left-0 z-40 flex flex-col items-center gap-2 px-4 ${
+        rightOffsetPx > 0 ? 'bottom-6' : 'right-0 bottom-20 sm:bottom-24'
+      }`}
     >
       <AnimatePresence>
         {toasts.map((toast) => (

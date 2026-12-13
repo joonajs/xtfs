@@ -8,11 +8,13 @@ import { CardShell } from './CardShell';
 export function RevealedBurnCard({
   note,
   nowMs,
+  compact = false,
   onCopy,
   onDismiss,
 }: {
   note: RevealedBurnItem;
   nowMs: number;
+  compact?: boolean;
   onCopy: (text: string, label?: string) => void;
   onDismiss: (id: string) => void;
 }) {
@@ -33,7 +35,7 @@ export function RevealedBurnCard({
   };
 
   return (
-    <CardShell burn>
+    <CardShell burn className={compact ? 'p-3' : 'p-4'}>
       <div className="mb-3 flex items-center justify-between gap-2">
         <BurnBadge label="Revealed · Deleted from server" />
         <button

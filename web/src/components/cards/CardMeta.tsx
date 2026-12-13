@@ -12,6 +12,8 @@ export function CardMeta({
   onDelete,
   hideDownload = false,
   readOnly = false,
+  compact = false,
+  isSelf = false,
 }: {
   item: RoomItem;
   nowMs: number;
@@ -21,6 +23,8 @@ export function CardMeta({
   onDelete: (id: string) => void;
   hideDownload?: boolean;
   readOnly?: boolean;
+  compact?: boolean;
+  isSelf?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
   const timerRef = useRef<number | null>(null);
@@ -40,9 +44,20 @@ export function CardMeta({
   };
 
   return (
-    <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--border)] pt-2.5 text-xs text-[var(--text-subtle)]">
+    <div
+      className={`${
+        compact ? 'mt-2.5 pt-2' : 'mt-3 pt-2.5'
+      } flex items-center justify-between gap-2 border-t border-[var(--border)] text-xs text-[var(--text-subtle)]`}
+    >
       <div className="flex min-w-0 items-center gap-1.5">
-        <span className="truncate">{item.from.device}</span>
+        <span className={`truncate ${isSelf ? 'text-[var(--text-muted)]' : ''}`}>
+          {item.from.device}
+        </span>
+        {isSelf && (
+          <span className="shrink-0 rounded-[2px] border border-[var(--border)] bg-[var(--surface-2)] px-1 py-px font-mono text-[9px] uppercase tracking-wider text-[var(--text-subtle)]">
+            you
+          </span>
+        )}
         <span aria-hidden="true">·</span>
         <span className="shrink-0 font-mono text-[11px] tabular-nums">
           {formatRelativeTime(item.createdAt, nowMs)}

@@ -11,11 +11,13 @@ export function EmptyState({
   readOnly = false,
   onHoverChange,
   onPickFiles,
+  onToggleBurn,
 }: {
   armed: boolean;
   readOnly?: boolean;
   onHoverChange: (hovered: boolean) => void;
   onPickFiles: () => void;
+  onToggleBurn?: () => void;
 }) {
   const pasteShortcut = isApplePlatform() ? '⌘V' : 'Ctrl+V';
 
@@ -67,7 +69,7 @@ export function EmptyState({
           <span>Uploads disabled by host</span>
         </div>
       ) : (
-        <div className="mt-5 flex items-center gap-3">
+        <div className="mt-5 flex items-center gap-2.5">
           <button
             type="button"
             onClick={onPickFiles}
@@ -86,6 +88,24 @@ export function EmptyState({
             )}
             <span>{armed ? 'Choose one-time file' : 'Choose files'}</span>
           </button>
+
+          {onToggleBurn && (
+            <button
+              type="button"
+              onClick={onToggleBurn}
+              aria-pressed={armed}
+              title={armed ? 'Burn after read is on' : 'Toggle burn after read'}
+              aria-label="Toggle burn after read"
+              className={`inline-flex h-9 items-center justify-center gap-1 rounded-[3px] border px-2.5 text-xs font-medium transition active:scale-[0.97] cursor-pointer ${
+                armed
+                  ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                  : 'border-[var(--border-strong)] bg-[var(--surface-1)]/92 text-[var(--text-muted)] hover:text-[var(--text)]'
+              }`}
+            >
+              <Flame className="h-3.5 w-3.5" />
+              <span className="font-mono text-[11px]">1×</span>
+            </button>
+          )}
 
           <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-[var(--text-subtle)]">
             <kbd className="rounded-[2px] border border-[var(--border-strong)] bg-[var(--surface-1)]/80 px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
