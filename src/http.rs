@@ -1,14 +1,14 @@
 use axum::{
     body::Body,
     extract::{ConnectInfo, DefaultBodyLimit, Path, Query, State},
-    http::{header, HeaderMap, HeaderValue, StatusCode},
+    http::{header, HeaderMap, HeaderValue, Method, StatusCode},
     response::{IntoResponse, Response},
     routing::{delete, get, post},
     Json, Router,
 };
 use bytes::Bytes;
 use futures_util::{Stream, StreamExt};
-use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
+use percent_encoding::{percent_decode, utf8_percent_encode, NON_ALPHANUMERIC};
 use qrcode::render::svg;
 use qrcode::QrCode;
 use serde::Deserialize;
@@ -24,9 +24,11 @@ use crate::assets::WebAssets;
 use crate::mime::{is_inline_safe, lookup_mime, sanitize_filename};
 use crate::names::device_from_user_agent;
 use crate::room::{
-    now_ms, random_id, AppState, ItemFrom, ItemKind, LogEvent, RoomItem, MAX_TEXT_BYTES,
+    now_ms, random_id, AppState, DeleteOutcome, ItemFrom, ItemKind, LogEvent, RoomItem,
+    MAX_TEXT_BYTES,
 };
 use crate::ws::ws_handler;
+use crate::zip_stream::stream_zip_body;
 
 pub fn build_router(state: Arc<AppState>) -> Router {
     let file_routes = Router::new()
@@ -39,9 +41,12 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/api/auth", post(post_auth))
         .route("/api/share-url", get(get_share_url))
         .route("/api/qr.svg", get(get_qr_svg))
+        .route("/api/archive.zip", get(download_archive_zip))
         .route("/api/texts", post(post_text))
+        .route("/api/items", delete(clear_items))
         .route("/api/items/{id}", delete(delete_item))
         .route("/api/items/{id}/burn", post(burn_text_item))
+        .route("/api/ttl", post(post_extend_ttl))
         .route("/api/destroy", post(post_destroy))
         .route("/ws", get(ws_handler))
         .merge(file_routes)
@@ -59,6 +64,51 @@ fn check_auth(state: &AppState, headers: &HeaderMap, query_k: Option<&str>) -> b
         .and_then(|v| v.to_str().ok());
     let cookie_header = headers.get(header::COOKIE).and_then(|v| v.to_str().ok());
     state.auth.is_authorized(query_k, auth_header, cookie_header)
+}
+
+fn is_admin(state: &AppState, headers: &HeaderMap) -> bool {
+    let auth_header = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok());
+    state.auth.is_admin(auth_header)
+}
+
+fn check_write_allowed(state: &AppState, headers: &HeaderMap) -> Result<(), Response> {
+    if state.read_only && !is_admin(state, headers) {
+        return Err(json_error(StatusCode::FORBIDDEN, "Room is read-only"));
+    }
+    Ok(())
+}
+
+/// Decodes a custom header that may contain UTF-8, percent-encoded UTF-8, or ISO-8859-1 bytes
+/// (such as `·` U+00B7 sent by Fetch/XHR ByteString encoding).
+fn decode_header_value(headers: &HeaderMap, name: &str) -> Option<String> {
+    let raw = headers.get(name)?.as_bytes();
+    if raw.is_empty() {
+        return None;
+    }
+
+    let decoded = match std::str::from_utf8(raw) {
+        Ok(s) => percent_decode(s.as_bytes()).decode_utf8_lossy().into_owned(),
+        Err(_) => {
+            // Interpret non-UTF-8 raw bytes as ISO-8859-1 (Fetch ByteString behavior)
+            let latin1: String = raw.iter().map(|&b| b as char).collect();
+            percent_decode(latin1.as_bytes())
+                .decode_utf8_lossy()
+                .into_owned()
+        }
+    };
+
+    let cleaned: String = decoded
+        .chars()
+        .filter(|&c| !c.is_control() && c != '\0')
+        .collect();
+    let trimmed = cleaned.trim();
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(trimmed.to_string())
+    }
 }
 
 #[derive(Deserialize)]
@@ -82,12 +132,7 @@ async fn get_state(
             .into_response();
     }
 
-    let peer_id = headers
-        .get("x-peer-id")
-        .and_then(|v| v.to_str().ok())
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(str::to_string);
+    let peer_id = decode_header_value(&headers, "x-peer-id");
 
     Json(state.state_snapshot(peer_id)).into_response()
 }
@@ -127,19 +172,42 @@ async fn get_share_url(
     if !check_auth(&state, &headers, query.k.as_deref()) {
         return json_error(StatusCode::UNAUTHORIZED, "Unauthorized");
     }
-    Json(json!({ "url": state.share_url })).into_response()
+    Json(json!({
+        "url": state.share_url,
+        "urls": state.share_urls,
+    }))
+    .into_response()
+}
+
+#[derive(Deserialize)]
+struct QrQuery {
+    k: Option<String>,
+    url: Option<String>,
 }
 
 async fn get_qr_svg(
     State(state): State<Arc<AppState>>,
-    Query(query): Query<KeyQuery>,
+    Query(query): Query<QrQuery>,
     headers: HeaderMap,
 ) -> Response {
     if !check_auth(&state, &headers, query.k.as_deref()) {
         return json_error(StatusCode::UNAUTHORIZED, "Unauthorized");
     }
 
-    let Ok(code) = QrCode::new(state.share_url.as_bytes()) else {
+    let target_url = match query.url.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        Some(requested) => {
+            if let Some(entry) = state.share_urls.iter().find(|e| e.url == requested) {
+                entry.url.as_str()
+            } else if requested == state.share_url {
+                state.share_url.as_str()
+            } else {
+                return json_error(StatusCode::BAD_REQUEST, "Unknown share URL");
+            }
+        }
+        None => state.share_url.as_str(),
+    };
+
+    let Ok(code) = QrCode::new(target_url.as_bytes()) else {
         return json_error(StatusCode::INTERNAL_SERVER_ERROR, "Failed to render QR");
     };
 
@@ -160,6 +228,34 @@ async fn get_qr_svg(
         svg_xml,
     )
         .into_response()
+}
+
+async fn download_archive_zip(
+    State(state): State<Arc<AppState>>,
+    Query(query): Query<KeyQuery>,
+    headers: HeaderMap,
+) -> Response {
+    if !check_auth(&state, &headers, query.k.as_deref()) {
+        return json_error(StatusCode::UNAUTHORIZED, "Unauthorized");
+    }
+
+    let files = state.list_downloadable_files();
+    if files.is_empty() {
+        return json_error(StatusCode::NOT_FOUND, "No downloadable files in room");
+    }
+
+    let zip_name = format!("{}.zip", sanitize_filename(&state.room_name));
+    let cd_header = content_disposition_header("attachment", &zip_name);
+    let body = stream_zip_body(state.dir.clone(), files);
+
+    let mut res = Response::new(body);
+    *res.status_mut() = StatusCode::OK;
+    let h = res.headers_mut();
+    h.insert(header::CONTENT_TYPE, HeaderValue::from_static("application/zip"));
+    h.insert(header::CONTENT_DISPOSITION, cd_header);
+    h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    h.insert(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
+    res
 }
 
 #[derive(Deserialize)]
@@ -187,19 +283,11 @@ impl Drop for PartialFileGuard {
 }
 
 fn sender_from_headers(headers: &HeaderMap) -> ItemFrom {
-    let peer_id = headers
-        .get("x-peer-id")
-        .and_then(|v| v.to_str().ok())
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
+    let peer_id = decode_header_value(headers, "x-peer-id")
         .map(|s| s.chars().take(64).collect())
         .unwrap_or_else(|| "cli".to_string());
 
-    let device = headers
-        .get("x-device")
-        .and_then(|v| v.to_str().ok())
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
+    let device = decode_header_value(headers, "x-device")
         .map(|s| s.chars().take(64).collect())
         .unwrap_or_else(|| {
             device_from_user_agent(
@@ -220,6 +308,9 @@ async fn upload_file_put(
     if !check_auth(&state, &headers, query.k.as_deref()) {
         return json_error(StatusCode::UNAUTHORIZED, "Unauthorized");
     }
+    if let Err(res) = check_write_allowed(&state, &headers) {
+        return res;
+    }
     let burn = matches!(query.burn.as_deref(), Some("1" | "true"));
     handle_file_upload(state, &raw_name, burn, headers, body).await
 }
@@ -233,11 +324,10 @@ async fn upload_file_post(
     if !check_auth(&state, &headers, query.k.as_deref()) {
         return json_error(StatusCode::UNAUTHORIZED, "Unauthorized");
     }
-    let raw_name = headers
-        .get("x-filename")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("file")
-        .to_string();
+    if let Err(res) = check_write_allowed(&state, &headers) {
+        return res;
+    }
+    let raw_name = decode_header_value(&headers, "x-filename").unwrap_or_else(|| "file".to_string());
     let burn = matches!(query.burn.as_deref(), Some("1" | "true"));
     handle_file_upload(state, &raw_name, burn, headers, body).await
 }
@@ -321,6 +411,7 @@ async fn handle_file_upload(
         created_at: now_ms(),
         from: sender_from_headers(&headers),
         burn,
+        downloads: 0,
         text: None,
     };
 
@@ -345,6 +436,9 @@ async fn post_text(
 ) -> Response {
     if !check_auth(&state, &headers, query.k.as_deref()) {
         return json_error(StatusCode::UNAUTHORIZED, "Unauthorized");
+    }
+    if let Err(res) = check_write_allowed(&state, &headers) {
+        return res;
     }
 
     if body.text.trim().is_empty() {
@@ -382,6 +476,7 @@ async fn post_text(
         created_at: now_ms(),
         from: sender_from_headers(&headers),
         burn: body.burn,
+        downloads: 0,
         text: Some(body.text),
     };
 
@@ -402,7 +497,13 @@ fn content_disposition_header(disposition: &str, filename: &str) -> HeaderValue 
     let encoded = utf8_percent_encode(filename, NON_ALPHANUMERIC).to_string();
     let ascii_fallback: String = filename
         .chars()
-        .map(|c| if c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_') { c } else { '_' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_') {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect();
     let val = format!("{disposition}; filename=\"{ascii_fallback}\"; filename*=UTF-8''{encoded}");
     HeaderValue::from_str(&val)
@@ -493,6 +594,7 @@ impl Drop for BurnOnEofStream {
 }
 
 async fn download_file(
+    method: Method,
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
     Query(query): Query<DownloadQuery>,
@@ -509,6 +611,7 @@ async fn download_file(
         return json_error(StatusCode::NOT_FOUND, "Item is not a file");
     }
 
+    let is_head = method == Method::HEAD;
     let force_dl = matches!(query.dl.as_deref(), Some("1" | "true"));
     let range_hdr = headers.get(header::RANGE).and_then(|v| v.to_str().ok());
 
@@ -525,7 +628,7 @@ async fn download_file(
                 "Range requests are not allowed on burn items",
             );
         }
-        if state.try_claim_burn(&id).is_none() {
+        if !is_head && state.try_claim_burn(&id).is_none() {
             return json_error(StatusCode::NOT_FOUND, "Item not found");
         }
     }
@@ -534,7 +637,7 @@ async fn download_file(
     let mut file = match tokio::fs::File::open(&disk_path).await {
         Ok(f) => f,
         Err(_) => {
-            if item.burn {
+            if item.burn && !is_head {
                 state.release_burn_claim(&id);
             }
             return json_error(StatusCode::NOT_FOUND, "File missing on disk");
@@ -561,13 +664,17 @@ async fn download_file(
         };
 
         let slice_len = end - start + 1;
-        if file.seek(SeekFrom::Start(start)).await.is_err() {
-            return json_error(StatusCode::INTERNAL_SERVER_ERROR, "Seek failed");
-        }
+        let body = if is_head {
+            Body::empty()
+        } else {
+            if file.seek(SeekFrom::Start(start)).await.is_err() {
+                return json_error(StatusCode::INTERNAL_SERVER_ERROR, "Seek failed");
+            }
+            let limited = file.take(slice_len);
+            Body::from_stream(ReaderStream::new(limited))
+        };
 
-        let limited = file.take(slice_len);
-        let stream = ReaderStream::new(limited);
-        let mut res = Response::new(Body::from_stream(stream));
+        let mut res = Response::new(body);
         *res.status_mut() = StatusCode::PARTIAL_CONTENT;
 
         let h = res.headers_mut();
@@ -586,7 +693,9 @@ async fn download_file(
         return res;
     }
 
-    let mut res = if item.burn {
+    let mut res = if is_head {
+        Response::new(Body::empty())
+    } else if item.burn {
         let stream = BurnOnEofStream {
             inner: Some(ReaderStream::new(file)),
             state: Arc::clone(&state),
@@ -597,9 +706,13 @@ async fn download_file(
         };
         Response::new(Body::from_stream(stream))
     } else {
-        let _ = state.log_tx.send(LogEvent::Downloaded {
-            name: item.name.clone(),
-        });
+        if force_dl || !is_inline_safe(&item.mime) {
+            state.record_download(&id);
+        } else {
+            let _ = state.log_tx.send(LogEvent::Downloaded {
+                name: item.name.clone(),
+            });
+        }
         Response::new(Body::from_stream(ReaderStream::new(file)))
     };
 
@@ -628,12 +741,70 @@ async fn delete_item(
     if !check_auth(&state, &headers, query.k.as_deref()) {
         return json_error(StatusCode::UNAUTHORIZED, "Unauthorized");
     }
-
-    if state.delete_item(&id).is_none() {
-        return json_error(StatusCode::NOT_FOUND, "Item not found");
+    if let Err(res) = check_write_allowed(&state, &headers) {
+        return res;
     }
 
-    Json(json!({ "ok": true })).into_response()
+    match state.delete_item(&id) {
+        DeleteOutcome::Deleted(_) => Json(json!({ "ok": true })).into_response(),
+        DeleteOutcome::NotFound => json_error(StatusCode::NOT_FOUND, "Item not found"),
+        DeleteOutcome::InUse => json_error(
+            StatusCode::CONFLICT,
+            "Item is currently being downloaded",
+        ),
+    }
+}
+
+async fn clear_items(
+    State(state): State<Arc<AppState>>,
+    Query(query): Query<KeyQuery>,
+    headers: HeaderMap,
+) -> Response {
+    if !check_auth(&state, &headers, query.k.as_deref()) {
+        return json_error(StatusCode::UNAUTHORIZED, "Unauthorized");
+    }
+    if let Err(res) = check_write_allowed(&state, &headers) {
+        return res;
+    }
+
+    let removed = state.clear_all_items();
+    Json(json!({ "ok": true, "removed": removed })).into_response()
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ExtendTtlBody {
+    #[serde(default = "default_extend_secs")]
+    add_seconds: u64,
+}
+
+fn default_extend_secs() -> u64 {
+    900
+}
+
+async fn post_extend_ttl(
+    State(state): State<Arc<AppState>>,
+    Query(query): Query<KeyQuery>,
+    headers: HeaderMap,
+    body: Option<Json<ExtendTtlBody>>,
+) -> Response {
+    if !check_auth(&state, &headers, query.k.as_deref()) {
+        return json_error(StatusCode::UNAUTHORIZED, "Unauthorized");
+    }
+    if let Err(res) = check_write_allowed(&state, &headers) {
+        return res;
+    }
+
+    let add_secs = body
+        .map(|Json(b)| b.add_seconds)
+        .unwrap_or_else(default_extend_secs)
+        .clamp(60, 86_400);
+
+    let Some(room_info) = state.extend_ttl(add_secs) else {
+        return json_error(StatusCode::BAD_REQUEST, "Room does not have a TTL configured");
+    };
+
+    Json(json!({ "ok": true, "room": room_info })).into_response()
 }
 
 async fn burn_text_item(
@@ -670,6 +841,9 @@ async fn post_destroy(
 ) -> Response {
     if !check_auth(&state, &headers, query.k.as_deref()) {
         return json_error(StatusCode::UNAUTHORIZED, "Unauthorized");
+    }
+    if !state.allow_remote_destroy && !is_admin(&state, &headers) {
+        return json_error(StatusCode::FORBIDDEN, "Remote destroy is disabled");
     }
 
     state.request_destroy();
@@ -734,7 +908,7 @@ async fn static_handler(
             (header::CACHE_CONTROL, "no-cache"),
             (
                 header::CONTENT_SECURITY_POLICY,
-                "default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:",
+                "default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; frame-src 'self' blob:; object-src 'self' blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:",
             ),
             (header::REFERRER_POLICY, "no-referrer"),
             (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),

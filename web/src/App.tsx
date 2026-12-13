@@ -16,6 +16,66 @@ import { XtempsLoader, XtempsMark } from './components/XtempsLogo';
 import { useTheme } from './lib/theme';
 import { useRoom } from './lib/useRoom';
 
+const MAX_FOLDER_FILES = 500;
+
+async function readAllDirectoryEntries(
+  reader: FileSystemDirectoryReader,
+): Promise<FileSystemEntry[]> {
+  const entries: FileSystemEntry[] = [];
+  while (true) {
+    const batch = await new Promise<FileSystemEntry[]>((resolve, reject) => {
+      reader.readEntries(resolve, reject);
+    });
+    if (batch.length === 0) break;
+    entries.push(...batch);
+  }
+  return entries;
+}
+
+async function collectFilesFromEntry(
+  entry: FileSystemEntry,
+  prefix: string,
+  out: File[],
+): Promise<void> {
+  if (out.length >= MAX_FOLDER_FILES) return;
+  if (entry.isFile) {
+    const fileEntry = entry as FileSystemFileEntry;
+    const file = await new Promise<File | null>((resolve) => {
+      fileEntry.file(
+        (f) => resolve(f),
+        () => resolve(null),
+      );
+    });
+    if (!file) return;
+    if (prefix) {
+      const renamed = new File([file], `${prefix}/${file.name}`, {
+        type: file.type,
+        lastModified: file.lastModified,
+      });
+      out.push(renamed);
+    } else {
+      out.push(file);
+    }
+    return;
+  }
+
+  if (entry.isDirectory) {
+    const dirEntry = entry as FileSystemDirectoryEntry;
+    const reader = dirEntry.createReader();
+    let children: FileSystemEntry[] = [];
+    try {
+      children = await readAllDirectoryEntries(reader);
+    } catch {
+      return;
+    }
+    const nextPrefix = prefix ? `${prefix}/${dirEntry.name}` : dirEntry.name;
+    for (const child of children) {
+      if (out.length >= MAX_FOLDER_FILES) break;
+      await collectFilesFromEntry(child, nextPrefix, out);
+    }
+  }
+}
+
 export function App() {
   const { theme, toggleTheme } = useTheme();
   const {
@@ -23,6 +83,7 @@ export function App() {
     status,
     connectionState,
     room,
+    clockOffsetMs,
     items,
     peers,
     uploads,
@@ -31,13 +92,17 @@ export function App() {
     revealedNotes,
     loadState,
     unlockWithPin,
+    renameDevice,
     sendText,
     uploadFiles,
     dismissUpload,
     removeItem,
+    clearAll,
+    extendTtl,
     revealBurnText,
     dismissRevealedNote,
     copyText,
+    copyImage,
     pushToast,
     triggerRoomDestroy,
   } = useRoom();
@@ -54,6 +119,9 @@ export function App() {
   burnRef.current = burn;
   const shareOpenRef = useRef(shareOpen);
   shareOpenRef.current = shareOpen;
+  const readOnly = Boolean(room?.readOnly);
+  const readOnlyRef = useRef(readOnly);
+  readOnlyRef.current = readOnly;
 
   useEffect(() => {
     if (status.kind === 'closed') {
@@ -69,6 +137,7 @@ export function App() {
     if (status.kind !== 'ready') return;
 
     const hasExternalFiles = (e: DragEvent) =>
+      !readOnlyRef.current &&
       !internalDragRef.current &&
       Boolean(e.dataTransfer?.types && Array.from(e.dataTransfer.types).includes('Files'));
 
@@ -120,30 +189,47 @@ export function App() {
       const dt = e.dataTransfer;
       if (!dt) return;
 
-      const validFiles: File[] = [];
-      let skippedFolder = false;
+      const entries: FileSystemEntry[] = [];
+      const fallbackFiles: File[] = [];
 
       if (dt.items && dt.items.length > 0) {
         for (const item of Array.from(dt.items)) {
           if (item.kind !== 'file') continue;
           const entry =
             typeof item.webkitGetAsEntry === 'function' ? item.webkitGetAsEntry() : null;
-          if (entry?.isDirectory) {
-            skippedFolder = true;
-            continue;
+          if (entry) {
+            entries.push(entry);
+          } else {
+            const file = item.getAsFile();
+            if (file) fallbackFiles.push(file);
           }
-          const file = item.getAsFile();
-          if (file) validFiles.push(file);
         }
       } else if (dt.files && dt.files.length > 0) {
-        validFiles.push(...Array.from(dt.files));
+        fallbackFiles.push(...Array.from(dt.files));
       }
 
-      if (skippedFolder) {
-        pushToast("Folders can't be uploaded directly — zip or select files inside", 'error');
-      }
-      if (validFiles.length > 0) {
-        uploadFiles(validFiles, burnRef.current);
+      const burnNow = burnRef.current;
+
+      if (entries.length > 0) {
+        void (async () => {
+          const collected: File[] = [...fallbackFiles];
+          const hadDirectory = entries.some((entry) => entry.isDirectory);
+          for (const entry of entries) {
+            await collectFilesFromEntry(entry, '', collected);
+          }
+          if (collected.length === 0) {
+            if (hadDirectory) {
+              pushToast('Dropped folder was empty', 'error');
+            }
+            return;
+          }
+          if (collected.length >= MAX_FOLDER_FILES) {
+            pushToast(`Queued first ${MAX_FOLDER_FILES} files from folder`, 'default');
+          }
+          uploadFiles(collected, burnNow);
+        })();
+      } else if (fallbackFiles.length > 0) {
+        uploadFiles(fallbackFiles, burnNow);
       }
     };
 
@@ -177,7 +263,7 @@ export function App() {
     if (status.kind !== 'ready') return;
 
     const onPaste = (e: ClipboardEvent) => {
-      if (shareOpenRef.current) return;
+      if (shareOpenRef.current || readOnlyRef.current) return;
       const target = e.target as HTMLElement | null;
       const inInput =
         target instanceof HTMLTextAreaElement ||
@@ -212,8 +298,8 @@ export function App() {
         {status.kind === 'ready' && (
           <AsciiStageCanvas
             dimmed={!isEmpty}
-            armed={burn}
-            hovered={radarHovered}
+            armed={!readOnly && burn}
+            hovered={!readOnly && radarHovered}
             peerCount={peers.length}
           />
         )}
@@ -257,29 +343,42 @@ export function App() {
             <>
               <TopBar
                 room={room}
+                clockOffsetMs={clockOffsetMs}
                 peers={peers}
                 myPeerId={identity.peerId}
+                myDevice={identity.device}
                 connectionState={connectionState}
                 theme={theme}
                 onToggleTheme={toggleTheme}
                 onOpenShare={() => setShareOpen(true)}
+                onRenameDevice={renameDevice}
+                onExtendTtl={() => extendTtl(900)}
                 onDestroyRoom={triggerRoomDestroy}
               />
 
-              <main className="mx-auto max-w-6xl px-4 pb-36 pt-5 sm:px-6 sm:pt-7">
+              <main
+                className={`mx-auto max-w-6xl px-4 pt-5 sm:px-6 sm:pt-7 ${
+                  readOnly ? 'pb-16' : 'pb-36'
+                }`}
+              >
                 {isEmpty ? (
                   <EmptyState
                     armed={burn}
+                    readOnly={readOnly}
                     onHoverChange={setRadarHovered}
                     onPickFiles={() => fileInputRef.current?.click()}
                   />
                 ) : (
                   <ItemGrid
+                    roomName={room.name}
                     items={items}
                     uploads={uploads}
                     revealedNotes={revealedNotes}
+                    readOnly={readOnly}
                     onDelete={removeItem}
+                    onClearAll={clearAll}
                     onCopy={copyText}
+                    onCopyImage={copyImage}
                     onDismissUpload={dismissUpload}
                     onRevealBurnText={revealBurnText}
                     onDismissRevealedNote={dismissRevealedNote}
@@ -287,13 +386,15 @@ export function App() {
                 )}
               </main>
 
-              <Composer
-                burn={burn}
-                onToggleBurn={() => setBurn((b) => !b)}
-                onSendText={sendText}
-                onUploadFiles={uploadFiles}
-                fileInputRef={fileInputRef}
-              />
+              {!readOnly && (
+                <Composer
+                  burn={burn}
+                  onToggleBurn={() => setBurn((b) => !b)}
+                  onSendText={sendText}
+                  onUploadFiles={uploadFiles}
+                  fileInputRef={fileInputRef}
+                />
+              )}
 
               <ShareSheet
                 open={shareOpen}
@@ -302,7 +403,7 @@ export function App() {
                 onCopyLink={(url) => void copyText(url, 'Invite link copied')}
               />
 
-              <DropOverlay visible={dragging} burn={burn} />
+              <DropOverlay visible={dragging && !readOnly} burn={burn} />
               <AsciiBurnBurst bursts={burnBursts} />
               <Toasts toasts={toasts} />
             </>

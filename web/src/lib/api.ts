@@ -1,5 +1,5 @@
 import type { DeviceIdentity } from './device';
-import type { RoomItem, RoomState } from './types';
+import type { RoomInfo, RoomItem, RoomState, ShareUrlEntry } from './types';
 
 export class UnauthorizedError extends Error {
   readonly pinEnabled: boolean;
@@ -44,6 +44,21 @@ export async function fetchRoomState(): Promise<RoomState> {
   return (await res.json()) as RoomState;
 }
 
+export async function fetchShareUrls(): Promise<{ url: string; urls: ShareUrlEntry[] }> {
+  const res = await fetch('/api/share-url', { credentials: 'same-origin' });
+  if (!res.ok) {
+    throw new ApiError(res.status, await parseErrorMessage(res, 'Failed to load share URLs'));
+  }
+  const data = (await res.json()) as { url: string; urls?: ShareUrlEntry[] };
+  return {
+    url: data.url,
+    urls:
+      data.urls && data.urls.length > 0
+        ? data.urls
+        : [{ label: 'Room URL', url: data.url }],
+  };
+}
+
 export async function submitPin(pin: string): Promise<void> {
   const res = await fetch('/api/auth', {
     method: 'POST',
@@ -67,7 +82,7 @@ export async function createTextItem(
     headers: {
       'Content-Type': 'application/json',
       'X-Peer-Id': identity.peerId,
-      'X-Device': identity.device,
+      'X-Device': encodeURIComponent(identity.device),
     },
     body: JSON.stringify({ text, burn }),
   });
@@ -85,6 +100,32 @@ export async function deleteItem(id: string): Promise<void> {
   if (!res.ok && res.status !== 404) {
     throw new ApiError(res.status, await parseErrorMessage(res, 'Failed to delete item'));
   }
+}
+
+export async function clearAllItems(): Promise<number> {
+  const res = await fetch('/api/items', {
+    method: 'DELETE',
+    credentials: 'same-origin',
+  });
+  if (!res.ok) {
+    throw new ApiError(res.status, await parseErrorMessage(res, 'Failed to clear room'));
+  }
+  const data = (await res.json()) as { removed?: number };
+  return data.removed ?? 0;
+}
+
+export async function extendRoomTtl(addSeconds = 900): Promise<RoomInfo> {
+  const res = await fetch('/api/ttl', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ addSeconds }),
+  });
+  if (!res.ok) {
+    throw new ApiError(res.status, await parseErrorMessage(res, 'Failed to extend TTL'));
+  }
+  const data = (await res.json()) as { room: RoomInfo };
+  return data.room;
 }
 
 export async function burnTextItem(id: string): Promise<string> {
@@ -127,7 +168,7 @@ export function uploadFileWithProgress(
     xhr.open('PUT', url, true);
     xhr.withCredentials = true;
     xhr.setRequestHeader('X-Peer-Id', identity.peerId);
-    xhr.setRequestHeader('X-Device', identity.device);
+    xhr.setRequestHeader('X-Device', encodeURIComponent(identity.device));
     if (file.type) {
       xhr.setRequestHeader('Content-Type', file.type);
     }
@@ -197,6 +238,48 @@ export async function copyToClipboard(text: string): Promise<boolean> {
     const ok = document.execCommand('copy');
     document.body.removeChild(textarea);
     return ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function copyImageToClipboard(imageUrl: string): Promise<boolean> {
+  if (
+    typeof ClipboardItem === 'undefined' ||
+    !navigator.clipboard ||
+    typeof navigator.clipboard.write !== 'function' ||
+    !window.isSecureContext
+  ) {
+    return false;
+  }
+
+  try {
+    const res = await fetch(imageUrl, { credentials: 'same-origin' });
+    if (!res.ok) return false;
+    const blob = await res.blob();
+
+    let pngBlob = blob;
+    if (blob.type !== 'image/png') {
+      const bitmap = await createImageBitmap(blob);
+      const canvas = document.createElement('canvas');
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        bitmap.close();
+        return false;
+      }
+      ctx.drawImage(bitmap, 0, 0);
+      bitmap.close();
+      const converted = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, 'image/png'),
+      );
+      if (!converted) return false;
+      pngBlob = converted;
+    }
+
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+    return true;
   } catch {
     return false;
   }

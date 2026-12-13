@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Check, ChevronDown, ChevronUp, Copy, Eye, Link2 } from 'lucide-react';
 import { classifyText, formatBytes } from '../../lib/format';
+import { TOKEN_CLASSES, tokenizeLine } from '../../lib/highlight';
 import type { RoomItem } from '../../lib/types';
 import { BurnBadge } from '../BurnBadge';
 import { CardMeta } from './CardMeta';
@@ -27,12 +28,14 @@ function BreakableUrl({ href }: { href: string }) {
 export function TextCard({
   item,
   nowMs,
+  readOnly = false,
   onCopy,
   onDelete,
   onRevealBurnText,
 }: {
   item: RoomItem;
   nowMs: number;
+  readOnly?: boolean;
   onCopy: (text: string, label?: string) => void;
   onDelete: (id: string) => void;
   onRevealBurnText: (item: RoomItem) => Promise<string | null>;
@@ -81,7 +84,13 @@ export function TextCard({
             </button>
           </div>
         </div>
-        <CardMeta item={item} nowMs={nowMs} hideDownload onDelete={onDelete} />
+        <CardMeta
+          item={item}
+          nowMs={nowMs}
+          hideDownload
+          readOnly={readOnly}
+          onDelete={onDelete}
+        />
       </CardShell>
     );
   }
@@ -128,6 +137,7 @@ export function TextCard({
           item={item}
           nowMs={nowMs}
           copyValue={classification.url.href}
+          readOnly={readOnly}
           onCopy={(v) => onCopy(v, 'Link copied')}
           onDelete={onDelete}
         />
@@ -176,7 +186,24 @@ export function TextCard({
                 ))}
               </div>
               <pre className="m-0 flex-1">
-                <code>{codeText}</code>
+                <code>
+                  {lines.map((line, lineIdx) => {
+                    const tokens = tokenizeLine(line, classification.language);
+                    return (
+                      <div key={lineIdx}>
+                        {tokens.length === 0 ? (
+                          '\u00A0'
+                        ) : (
+                          tokens.map((tok, tokIdx) => (
+                            <span key={tokIdx} className={TOKEN_CLASSES[tok.kind]}>
+                              {tok.text}
+                            </span>
+                          ))
+                        )}
+                      </div>
+                    );
+                  })}
+                </code>
               </pre>
             </div>
           </div>
@@ -202,7 +229,7 @@ export function TextCard({
           </button>
         )}
 
-        <CardMeta item={item} nowMs={nowMs} onDelete={onDelete} />
+        <CardMeta item={item} nowMs={nowMs} readOnly={readOnly} onDelete={onDelete} />
       </CardShell>
     );
   }
@@ -242,6 +269,7 @@ export function TextCard({
         item={item}
         nowMs={nowMs}
         copyValue={bodyText}
+        readOnly={readOnly}
         onCopy={(v) => onCopy(v, 'Text copied')}
         onDelete={onDelete}
       />

@@ -1,4 +1,5 @@
 use clap::Parser;
+use std::path::PathBuf;
 use std::time::Duration;
 
 #[derive(Parser, Debug, Clone)]
@@ -16,7 +17,15 @@ pub struct CliArgs {
     #[arg(long, default_value = "0.0.0.0")]
     pub host: String,
 
-    /// Auto-destroy room after duration (e.g. 90s, 30m, 2h)
+    /// Preferred LAN IPv4 address for share links and QR code
+    #[arg(long)]
+    pub ip: Option<String>,
+
+    /// Preferred network interface name (or substring) for share links and QR code
+    #[arg(long)]
+    pub interface: Option<String>,
+
+    /// Auto-destroy room after duration (e.g. 90s, 30m, 2h, 1d)
     #[arg(long)]
     pub ttl: Option<String>,
 
@@ -32,6 +41,30 @@ pub struct CliArgs {
     #[arg(long)]
     pub no_key: bool,
 
+    /// Prevent guests from uploading, posting text, deleting items, or extending TTL
+    #[arg(long)]
+    pub read_only: bool,
+
+    /// Prevent guests from destroying the room remotely via the web UI or API
+    #[arg(long)]
+    pub no_remote_destroy: bool,
+
+    /// Enable HTTPS with an ephemeral self-signed certificate
+    #[arg(long)]
+    pub tls: bool,
+
+    /// Path to PEM certificate file for HTTPS (requires --tls-key)
+    #[arg(long, requires = "tls_key")]
+    pub tls_cert: Option<PathBuf>,
+
+    /// Path to PEM private key file for HTTPS (requires --tls-cert)
+    #[arg(long, requires = "tls_cert")]
+    pub tls_key: Option<PathBuf>,
+
+    /// Disable mDNS (.local) service advertisement on the LAN
+    #[arg(long)]
+    pub no_mdns: bool,
+
     /// Open the room URL in the default browser on startup
     #[arg(long)]
     pub open: bool,
@@ -39,6 +72,19 @@ pub struct CliArgs {
     /// Override the random room name
     #[arg(long)]
     pub name: Option<String>,
+}
+
+pub fn validate_pin(raw: &str) -> Result<String, String> {
+    let trimmed = raw.trim();
+    if trimmed == "auto" {
+        return Ok("auto".to_string());
+    }
+    if trimmed.len() == 6 && trimmed.bytes().all(|b| b.is_ascii_digit()) {
+        return Ok(trimmed.to_string());
+    }
+    Err(format!(
+        "PIN must be exactly 6 numeric digits (got '{raw}'), or omit the value for an auto-generated PIN"
+    ))
 }
 
 pub fn parse_duration(input: &str) -> Result<Duration, String> {
@@ -65,7 +111,7 @@ pub fn parse_duration(input: &str) -> Result<Duration, String> {
         "m" | "min" | "mins" => value.saturating_mul(60),
         "h" | "hr" | "hrs" => value.saturating_mul(3600),
         "d" | "day" | "days" => value.saturating_mul(86_400),
-        _ => return Err(format!("Unknown duration unit '{unit_part}' (use s, m, h)")),
+        _ => return Err(format!("Unknown duration unit '{unit_part}' (use s, m, h, d)")),
     };
 
     Ok(Duration::from_secs(secs))
@@ -96,7 +142,7 @@ pub fn parse_byte_size(input: &str) -> Result<u64, String> {
         "M" | "MB" | "MIB" => 1024 * 1024,
         "G" | "GB" | "GIB" => 1024 * 1024 * 1024,
         "T" | "TB" | "TIB" => 1024_u64 * 1024 * 1024 * 1024,
-        _ => return Err(format!("Unknown size unit '{unit_part}' (use B, KB, MB, GB)")),
+        _ => return Err(format!("Unknown size unit '{unit_part}' (use B, KB, MB, GB, TB)")),
     };
 
     Ok((value * (mult as f64)) as u64)

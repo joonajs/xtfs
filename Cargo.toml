@@ -10,22 +10,32 @@ axum = { version = "0.8", features = ["ws"] }
 base64 = "0.22"
 bytes = "1"
 clap = { version = "4", features = ["derive"] }
+crc32fast = "1"
 futures-util = "0.3"
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio", "server-auto", "http1"] }
 if-addrs = "0.13"
+mdns-sd = "0.13"
 open = "5"
 percent-encoding = "2"
 qrcode = { version = "0.14", features = ["svg"] }
 rand = "0.8"
+rcgen = "0.13"
 rust-embed = "8"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-pemfile = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 subtle = "2"
 tokio = { version = "1", features = ["full"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
 tokio-util = { version = "0.7", features = ["io"] }
+tower = "0.5"
 
 [dev-dependencies]
-reqwest = { version = "0.12", default-features = false, features = ["cookies", "json", "stream"] }
+reqwest = { version = "0.12", default-features = false, features = ["cookies", "json", "stream", "rustls-tls"] }
 tokio-tungstenite = "0.26"
+zip = { version = "2", default-features = false }
 
 [profile.release]
 lto = "thin"

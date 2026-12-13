@@ -30,6 +30,8 @@ enum ClientMsg {
         peer_id: String,
         device: Option<String>,
     },
+    #[serde(rename = "rename")]
+    Rename { device: String },
 }
 
 pub async fn ws_handler(
@@ -61,6 +63,19 @@ pub async fn ws_handler(
     ws.on_upgrade(move |socket| handle_socket(socket, state, ua_device))
 }
 
+fn sanitize_device_label(raw: &str) -> Option<String> {
+    let cleaned: String = raw
+        .chars()
+        .filter(|&c| !c.is_control() && c != '\0')
+        .collect();
+    let trimmed = cleaned.trim();
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(trimmed.chars().take(64).collect())
+    }
+}
+
 async fn handle_socket(socket: WebSocket, state: Arc<AppState>, ua_device: String) {
     let (mut sender, mut receiver) = socket.split();
     let mut events_rx = state.events_tx.subscribe();
@@ -86,7 +101,13 @@ async fn handle_socket(socket: WebSocket, state: Arc<AppState>, ua_device: Strin
                             break;
                         }
                     }
-                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {
+                        if let Ok(payload) = serde_json::to_string(&ServerEvent::Resync) {
+                            if sender.send(Message::Text(payload.into())).await.is_err() {
+                                break;
+                            }
+                        }
+                    }
                     Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
                 }
             }
@@ -94,23 +115,33 @@ async fn handle_socket(socket: WebSocket, state: Arc<AppState>, ua_device: Strin
             incoming = receiver.next() => {
                 match incoming {
                     Some(Ok(Message::Text(txt))) => {
-                        if let Ok(ClientMsg::Hello { peer_id, device }) = serde_json::from_str::<ClientMsg>(&txt) {
-                            let clean_id = peer_id.trim();
-                            if !clean_id.is_empty() && clean_id.len() <= 64 {
-                                let label = device
-                                    .as_deref()
-                                    .map(str::trim)
-                                    .filter(|d| !d.is_empty())
-                                    .map(|d| d.chars().take(64).collect::<String>())
-                                    .unwrap_or_else(|| ua_device.clone());
-                                if registered_peer_id.as_deref() != Some(clean_id) {
-                                    if let Some(prev) = registered_peer_id.take() {
-                                        state.unregister_peer(&prev);
+                        match serde_json::from_str::<ClientMsg>(&txt) {
+                            Ok(ClientMsg::Hello { peer_id, device }) => {
+                                let clean_id = peer_id.trim();
+                                if !clean_id.is_empty() && clean_id.len() <= 64 {
+                                    let label = device
+                                        .as_deref()
+                                        .and_then(sanitize_device_label)
+                                        .unwrap_or_else(|| ua_device.clone());
+                                    if registered_peer_id.as_deref() != Some(clean_id) {
+                                        if let Some(prev) = registered_peer_id.take() {
+                                            state.unregister_peer(&prev);
+                                        }
+                                        registered_peer_id = Some(clean_id.to_string());
+                                        state.register_peer(clean_id.to_string(), label);
+                                    } else {
+                                        state.rename_peer(clean_id, label);
                                     }
-                                    registered_peer_id = Some(clean_id.to_string());
-                                    state.register_peer(clean_id.to_string(), label);
                                 }
                             }
+                            Ok(ClientMsg::Rename { device }) => {
+                                if let Some(ref peer_id) = registered_peer_id {
+                                    if let Some(label) = sanitize_device_label(&device) {
+                                        state.rename_peer(peer_id, label);
+                                    }
+                                }
+                            }
+                            Err(_) => {}
                         }
                     }
                     Some(Ok(Message::Pong(_))) => {

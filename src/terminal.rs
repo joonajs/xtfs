@@ -36,25 +36,46 @@ pub fn format_bytes(bytes: u64) -> String {
 }
 
 pub fn format_duration_short(d: Duration) -> String {
-    let secs = d.as_secs();
-    if secs < 60 {
-        format!("{secs}s")
-    } else if secs < 3600 {
-        format!("{}m", secs / 60)
-    } else {
-        format!("{}h", secs / 3600)
+    let total = d.as_secs();
+    if total == 0 {
+        return "0s".to_string();
     }
+    let days = total / 86_400;
+    let hours = (total % 86_400) / 3600;
+    let mins = (total % 3600) / 60;
+    let secs = total % 60;
+
+    let mut parts = Vec::new();
+    if days > 0 {
+        parts.push(format!("{days}d"));
+    }
+    if hours > 0 {
+        parts.push(format!("{hours}h"));
+    }
+    if mins > 0 {
+        parts.push(format!("{mins}m"));
+    }
+    if secs > 0 && days == 0 {
+        parts.push(format!("{secs}s"));
+    }
+    parts.join(" ")
 }
 
 pub struct BannerInfo<'a> {
     pub room_name: &'a str,
     pub lan_urls: &'a [String],
+    pub mdns_url: Option<&'a str>,
     pub local_url: &'a str,
     pub primary_url: &'a str,
     pub pin: Option<&'a str>,
     pub ttl: Option<Duration>,
     pub max_size: u64,
     pub bearer_key: Option<&'a str>,
+    pub admin_key: Option<&'a str>,
+    pub read_only: bool,
+    pub allow_remote_destroy: bool,
+    pub tls: bool,
+    pub self_signed_tls: bool,
 }
 
 pub fn print_banner(info: &BannerInfo<'_>) {
@@ -64,6 +85,9 @@ pub fn print_banner(info: &BannerInfo<'_>) {
 
     for url in info.lan_urls {
         println!("  {GREEN}➜{RESET}  {BOLD}{CYAN}{url}{RESET}");
+    }
+    if let Some(mdns) = info.mdns_url {
+        println!("  {GREEN}➜{RESET}  {BOLD}{CYAN}{mdns}{RESET} {DIM}(mDNS){RESET}");
     }
     println!("  {DIM}➜  {}{RESET}", info.local_url);
 
@@ -89,8 +113,28 @@ pub fn print_banner(info: &BannerInfo<'_>) {
         .ttl
         .map(format_duration_short)
         .unwrap_or_else(|| "none".to_string());
+    let mut flags = Vec::new();
+    if info.tls {
+        flags.push(if info.self_signed_tls {
+            "HTTPS (self-signed)"
+        } else {
+            "HTTPS"
+        });
+    }
+    if info.read_only {
+        flags.push("read-only");
+    }
+    if !info.allow_remote_destroy {
+        flags.push("no-remote-destroy");
+    }
+    let flags_str = if flags.is_empty() {
+        String::new()
+    } else {
+        format!("  [{}]", flags.join(", "))
+    };
+
     println!(
-        "  {DIM}Quota: {}  TTL: {ttl_str}{RESET}",
+        "  {DIM}Quota: {}  TTL: {ttl_str}{flags_str}{RESET}",
         format_bytes(info.max_size)
     );
 
@@ -99,13 +143,18 @@ pub fn print_banner(info: &BannerInfo<'_>) {
         .first()
         .map(|u| u.split('?').next().unwrap_or(u.as_str()))
         .unwrap_or_else(|| info.local_url.split('?').next().unwrap_or(info.local_url));
+    let curl_tls_flag = if info.self_signed_tls { "-k " } else { "" };
 
-    if let Some(key) = info.bearer_key {
+    if let Some(admin) = info.admin_key.filter(|_| info.read_only) {
         println!(
-            "  {DIM}curl -T file.txt -H \"Authorization: Bearer {key}\" {curl_base}/api/files/file.txt{RESET}"
+            "  {DIM}Host upload: curl {curl_tls_flag}-T file.txt -H \"Authorization: Bearer {admin}\" {curl_base}/api/files/file.txt{RESET}"
+        );
+    } else if let Some(key) = info.bearer_key {
+        println!(
+            "  {DIM}curl {curl_tls_flag}-T file.txt -H \"Authorization: Bearer {key}\" {curl_base}/api/files/file.txt{RESET}"
         );
     } else {
-        println!("  {DIM}curl -T file.txt {curl_base}/api/files/file.txt{RESET}");
+        println!("  {DIM}curl {curl_tls_flag}-T file.txt {curl_base}/api/files/file.txt{RESET}");
     }
 
     println!();
@@ -132,6 +181,18 @@ pub fn print_log_event(ev: &LogEvent) {
         }
         LogEvent::Deleted { name } => {
             println!("  {DIM}× {name} deleted{RESET}");
+        }
+        LogEvent::Cleared { count } => {
+            println!(
+                "  {DIM}× {count} {} cleared{RESET}",
+                if *count == 1 { "item" } else { "items" }
+            );
+        }
+        LogEvent::TtlExtended { add_secs } => {
+            println!(
+                "  {YELLOW}⏱{RESET} {DIM}TTL extended by {}{RESET}",
+                format_duration_short(Duration::from_secs(*add_secs))
+            );
         }
     }
 }
