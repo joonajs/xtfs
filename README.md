@@ -37,17 +37,41 @@
 
 When you stop the process (`Ctrl+C`), hit the `--ttl` timer, or destroy the room from the UI, all connected browsers are notified over WebSocket and the temporary storage directory is deleted from disk.
 
+<p align="center">
+  <img src="assets/screenshot-explorer.png" alt="xtfs desktop UI — file explorer rows view and right chat sidebar" width="100%" />
+</p>
+
 ### Current capabilities
 
 - **Single binary**: The React + Vite frontend is compiled and embedded directly into the Rust executable via `rust-embed`.
+- **Desktop split workspace & mobile two-screen UI**: On desktop, files and media live in the main stage while a resizable right sidebar houses room info, live connected devices, a newest-at-bottom chat/links/code stream, composer, storage meter, and room controls. On mobile, dedicated **Files** and **Chat** tabs mirror the same split with unread indicators.
+- **File explorer Rows & Grid views**: Switch between sortable file-explorer rows (default, with hover thumbnail previews and folder grouping/breadcrumbs) and a visual media grid from the bottom-left toggle.
+- **Multi-select & batch actions**: Select files or whole folders (`Shift+click`, `Ctrl/Cmd+A`) to download subsets as a `.zip` or delete them in one step, alongside full-room streaming `.zip` archives.
 - **Live sync & presence**: Connected devices receive uploads, text snippets, download counters, deletions, editable device nicknames, and automatic lag resync over WebSockets.
 - **Burn-after-read**: Mark files or text notes as one-time so they are removed immediately after the first download or reveal.
-- **Folder drop, upload queue & bulk `.zip`**: Drop entire folders, queue concurrent uploads with retry on error, and download all non-burn files as a zero-overhead streaming `.zip` archive.
+- **Folder drop & upload queue**: Drag-and-drop or pick entire folders, queue concurrent uploads with retry on error, and browse nested folders with breadcrumbs.
 - **Rich inline previews**: Image gallery lightbox with keyboard (`←`/`→`) navigation and copy-to-clipboard, HTTP `Range` audio/video playback, inline PDF and text/code file preview modals, and syntax-highlighted code snippets.
 - **Direct CLI uploads**: Stream files straight into a running room with `curl`.
 - **Multi-interface & mDNS discovery**: Switch between detected LAN interfaces and `<room-name>.local` right from the Share sheet or via `--ip` / `--interface`.
 - **Optional HTTPS & room permissions**: Run over HTTPS with `--tls` (ephemeral self-signed cert) or `--tls-cert`/`--tls-key`, and restrict guest actions with `--read-only` and `--no-remote-destroy`.
 - **Automatic cleanup**: Files are written to an isolated `xtfs-*` folder inside the OS temp directory using random IDs. Stale temp directories from crashed runs are swept on the next startup.
+
+### Screenshots
+
+<table>
+  <tr>
+    <td align="center" width="72%">
+      <img src="assets/screenshot-desktop.png" alt="xtfs desktop radar drop-zone and right sidebar" />
+      <br />
+      <sub><b>Desktop</b> — ASCII radar drop-zone &amp; resizable chat/snippets sidebar</sub>
+    </td>
+    <td align="center" width="28%">
+      <img src="assets/screenshot-mobile.png" alt="xtfs mobile split Files and Chat UI" width="240" />
+      <br />
+      <sub><b>Mobile</b> — dedicated Files &amp; Chat tabs</sub>
+    </td>
+  </tr>
+</table>
 
 ## Installation
 

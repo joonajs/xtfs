@@ -419,6 +419,41 @@ export function useRoom() {
     [pushToast],
   );
 
+  const removeItems = useCallback(
+    async (ids: string[]) => {
+      if (ids.length === 0) return;
+      const deletedIds = new Set<string>();
+      const concurrency = 4;
+      let cursor = 0;
+
+      const worker = async () => {
+        while (cursor < ids.length) {
+          const id = ids[cursor++]!;
+          try {
+            await deleteItem(id);
+            deletedIds.add(id);
+          } catch {
+            // continue deleting remaining items
+          }
+        }
+      };
+
+      await Promise.all(
+        Array.from({ length: Math.min(concurrency, ids.length) }, () => worker()),
+      );
+
+      if (deletedIds.size > 0) {
+        setItems((prev) => prev.filter((i) => !deletedIds.has(i.id)));
+        pushToast(
+          `Deleted ${deletedIds.size} ${deletedIds.size === 1 ? 'file' : 'files'}`,
+        );
+      } else {
+        pushToast('Failed to delete selected items', 'error');
+      }
+    },
+    [pushToast],
+  );
+
   const clearAll = useCallback(async () => {
     try {
       const removed = await clearAllItems();
@@ -545,6 +580,7 @@ export function useRoom() {
     uploadFiles,
     dismissUpload,
     removeItem,
+    removeItems,
     clearAll,
     extendTtl,
     revealBurnText,
