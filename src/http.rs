@@ -42,6 +42,7 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/api/texts", post(post_text))
         .route("/api/items/{id}", delete(delete_item))
         .route("/api/items/{id}/burn", post(burn_text_item))
+        .route("/api/destroy", post(post_destroy))
         .route("/ws", get(ws_handler))
         .merge(file_routes)
         .fallback(get(static_handler))
@@ -640,6 +641,19 @@ async fn burn_text_item(
     };
 
     Json(json!({ "text": removed.text.unwrap_or_default() })).into_response()
+}
+
+async fn post_destroy(
+    State(state): State<Arc<AppState>>,
+    Query(query): Query<KeyQuery>,
+    headers: HeaderMap,
+) -> Response {
+    if !check_auth(&state, &headers, query.k.as_deref()) {
+        return json_error(StatusCode::UNAUTHORIZED, "Unauthorized");
+    }
+
+    state.request_destroy();
+    Json(json!({ "ok": true })).into_response()
 }
 
 async fn static_handler(

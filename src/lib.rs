@@ -67,6 +67,10 @@ impl RoomHandle {
         self.state.log_tx.subscribe()
     }
 
+    pub async fn wait_destroyed(&self) {
+        self.state.wait_destroyed().await;
+    }
+
     pub async fn close(mut self) -> usize {
         let items_wiped = self.state.item_count();
         let _ = self.state.events_tx.send(ServerEvent::RoomClosed);

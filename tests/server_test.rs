@@ -580,3 +580,59 @@ async fn pin_auth_success_and_rate_limit_429() {
 
     handle2.close().await;
 }
+
+#[tokio::test]
+async fn destroy_endpoint_requires_auth_and_triggers_shutdown() {
+    let handle = start_room(RoomConfig {
+        port: 0,
+        host: "127.0.0.1".into(),
+        ..Default::default()
+    })
+    .await
+    .unwrap();
+
+    let base = base_http(handle.port);
+    let client = Client::new();
+
+    // Unauthenticated destroy is rejected
+    let unauth = client
+        .post(format!("{base}/api/destroy"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(unauth.status(), StatusCode::UNAUTHORIZED);
+
+    // Connect WS to verify room:closed broadcast
+    let ws_url = format!("ws://127.0.0.1:{}/ws?k={}", handle.port, handle.key);
+    let (mut ws, _) = connect_async(&ws_url).await.unwrap();
+
+    // Authenticated destroy triggers wait_destroyed + room:closed
+    let ok = client
+        .post(format!("{base}/api/destroy"))
+        .bearer_auth(&handle.key)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(ok.status(), StatusCode::OK);
+
+    tokio::time::timeout(Duration::from_secs(2), handle.wait_destroyed())
+        .await
+        .expect("wait_destroyed should resolve");
+
+    let mut saw_closed = false;
+    while let Ok(Some(Ok(msg))) = tokio::time::timeout(Duration::from_secs(2), ws.next()).await {
+        if let Message::Text(txt) = msg {
+            if let Ok(v) = serde_json::from_str::<Value>(&txt) {
+                if v["type"] == "room:closed" {
+                    saw_closed = true;
+                    break;
+                }
+            }
+        }
+    }
+    assert!(saw_closed, "expected room:closed event after /api/destroy");
+
+    let dir = handle.dir.clone();
+    handle.close().await;
+    assert!(!dir.exists());
+}

@@ -107,6 +107,7 @@ async fn main() {
 
     tokio::select! {
         _ = wait_for_shutdown_signal() => {}
+        _ = handle.wait_destroyed() => {}
         _ = async {
             if let Some(d) = ttl {
                 tokio::time::sleep(d).await;

@@ -4,9 +4,10 @@ use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use tokio::sync::broadcast;
+use tokio::sync::{broadcast, Notify};
 
 use crate::auth::AuthManager;
 
@@ -219,6 +220,8 @@ pub struct AppState {
     pub share_url: String,
     pub events_tx: broadcast::Sender<ServerEvent>,
     pub log_tx: broadcast::Sender<LogEvent>,
+    destroy_notify: Notify,
+    destroyed: AtomicBool,
     inner: Mutex<RoomInner>,
 }
 
@@ -242,6 +245,8 @@ impl AppState {
             share_url,
             events_tx,
             log_tx,
+            destroy_notify: Notify::new(),
+            destroyed: AtomicBool::new(false),
             inner: Mutex::new(RoomInner {
                 used_bytes: 0,
                 reserved_bytes: 0,
@@ -251,6 +256,26 @@ impl AppState {
                 peer_connections: HashMap::new(),
             }),
         })
+    }
+
+    pub fn request_destroy(&self) {
+        self.destroyed.store(true, Ordering::SeqCst);
+        let _ = self.events_tx.send(ServerEvent::RoomClosed);
+        self.destroy_notify.notify_waiters();
+    }
+
+    pub fn is_destroyed(&self) -> bool {
+        self.destroyed.load(Ordering::SeqCst)
+    }
+
+    pub async fn wait_destroyed(&self) {
+        loop {
+            let fut = self.destroy_notify.notified();
+            if self.is_destroyed() {
+                return;
+            }
+            fut.await;
+        }
     }
 
     pub fn room_info(&self) -> RoomInfo {
