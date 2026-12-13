@@ -13,11 +13,11 @@ jobs:
     name: Build web UI
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: "24"
           cache: "npm"
           cache-dependency-path: web/package-lock.json
 
@@ -29,7 +29,7 @@ jobs:
           npm run build
 
       - name: Upload web/dist artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: web-dist
           path: web/dist
@@ -54,13 +54,13 @@ jobs:
             bin_name: xtfs
             archive: tar.gz
             run_tests: true
-          - os: macos-14
+          - os: macos-latest
             target: aarch64-apple-darwin
             asset_name: xtfs-macos-aarch64
             bin_name: xtfs
             archive: tar.gz
             run_tests: true
-          - os: macos-14
+          - os: macos-latest
             target: x86_64-apple-darwin
             asset_name: xtfs-macos-x86_64
             bin_name: xtfs
@@ -69,10 +69,10 @@ jobs:
 
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Download web/dist artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: web-dist
           path: web/dist
@@ -115,7 +115,7 @@ jobs:
           rm -rf "release-out/${{ matrix.asset_name }}"
 
       - name: Upload packaged release artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: pkg-${{ matrix.asset_name }}
           path: release-out/*
@@ -127,7 +127,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Download all packaged artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: pkg-*
           path: dist
