@@ -1,0 +1,159 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-web:
+    name: Build web UI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install and build web assets
+        working-directory: web
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+
+      - name: Upload web/dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: web/dist
+          retention-days: 1
+
+  build:
+    name: Build (${{ matrix.asset_name }})
+    needs: build-web
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            asset_name: xtfs-windows-x86_64
+            bin_name: xtfs.exe
+            archive: zip
+            run_tests: true
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            asset_name: xtfs-linux-x86_64
+            bin_name: xtfs
+            archive: tar.gz
+            run_tests: true
+          - os: macos-14
+            target: aarch64-apple-darwin
+            asset_name: xtfs-macos-aarch64
+            bin_name: xtfs
+            archive: tar.gz
+            run_tests: true
+          - os: macos-14
+            target: x86_64-apple-darwin
+            asset_name: xtfs-macos-x86_64
+            bin_name: xtfs
+            archive: tar.gz
+            run_tests: false
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download web/dist artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: web/dist
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.target }}
+
+      - name: Run tests
+        if: matrix.run_tests
+        run: cargo test --locked
+
+      - name: Build release binary
+        run: cargo build --release --locked --target ${{ matrix.target }}
+
+      - name: Package Windows artifacts
+        if: matrix.archive == 'zip'
+        shell: pwsh
+        run: |
+          $stage = "release-out/${{ matrix.asset_name }}"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/${{ matrix.bin_name }}" "$stage/xtfs.exe"
+          Copy-Item "README.md", "LICENSE" "$stage/"
+          Compress-Archive -Path "$stage/*" -DestinationPath "release-out/${{ matrix.asset_name }}.zip" -Force
+          Copy-Item "target/${{ matrix.target }}/release/${{ matrix.bin_name }}" "release-out/${{ matrix.asset_name }}.exe"
+          Remove-Item -Recurse -Force $stage
+
+      - name: Package Unix artifacts
+        if: matrix.archive == 'tar.gz'
+        shell: bash
+        run: |
+          mkdir -p "release-out/${{ matrix.asset_name }}"
+          cp "target/${{ matrix.target }}/release/${{ matrix.bin_name }}" "release-out/${{ matrix.asset_name }}/xtfs"
+          cp README.md LICENSE "release-out/${{ matrix.asset_name }}/"
+          tar -czf "release-out/${{ matrix.asset_name }}.tar.gz" -C "release-out/${{ matrix.asset_name }}" .
+          rm -rf "release-out/${{ matrix.asset_name }}"
+
+      - name: Upload packaged release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pkg-${{ matrix.asset_name }}
+          path: release-out/*
+          retention-days: 1
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all packaged artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: pkg-*
+          path: dist
+          merge-multiple: true
+
+      - name: Generate SHA-256 checksums
+        working-directory: dist
+        run: |
+          sha256sum * > ../SHA256SUMS.txt
+          mv ../SHA256SUMS.txt .
+          cat SHA256SUMS.txt
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            PRERELEASE_FLAG=""
+            if [[ "$TAG" == *-* ]]; then
+              PRERELEASE_FLAG="--prerelease"
+            fi
+            gh release create "$TAG" dist/* \
+              --title "$TAG" \
+              --generate-notes \
+              $PRERELEASE_FLAG
+          fi

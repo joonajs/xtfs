@@ -46,7 +46,11 @@ When you stop the process (`Ctrl+C`), hit the `--ttl` timer, or destroy the room
 - **Range requests & previews**: Inline previews for safe image, audio, and video types with HTTP `Range` support.
 - **Automatic cleanup**: Files are written to an isolated `xtfs-*` folder inside the OS temp directory using random IDs. Stale temp directories from crashed runs are swept on the next startup.
 
-## Building from source
+## Installation
+
+Prebuilt binaries for Windows (`.exe` / `.zip`), Linux, and macOS are published on the [Releases](https://github.com/joonajs/xtfs/releases) page whenever a `v*` tag is pushed.
+
+### Building from source
 
 Requires Node.js (for building the embedded web assets) and a Rust toolchain.
 
