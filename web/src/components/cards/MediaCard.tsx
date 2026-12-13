@@ -24,9 +24,9 @@ export function MediaCard({
         <div className="mb-3">
           <BurnBadge label={isVideo ? 'One-time video' : 'One-time audio'} />
         </div>
-        <div className="flex items-center justify-between gap-3 rounded-lg bg-[var(--surface-2)]/70 p-3">
+        <div className="flex items-center justify-between gap-3 rounded-[4px] border border-dashed border-[var(--accent)]/40 bg-[var(--surface-2)]/70 p-3">
           <div className="flex min-w-0 items-center gap-2.5">
-            <Flame className="h-4 w-4 shrink-0 text-[#ff3b1f]" />
+            <Flame className="h-4 w-4 shrink-0 text-[var(--accent)]" />
             <div className="min-w-0">
               <p className="truncate text-sm font-medium text-[var(--text)]">
                 {middleEllipsis(item.name, 26)}
@@ -39,7 +39,7 @@ export function MediaCard({
           <a
             href={dlUrl}
             download={item.name}
-            className="inline-flex h-11 sm:h-8 shrink-0 items-center gap-1.5 rounded-lg bg-[#ff3b1f] px-3 text-xs font-medium text-white"
+            className="inline-flex h-11 sm:h-8 shrink-0 items-center gap-1.5 rounded-[4px] btn-accent px-3 text-xs font-medium"
           >
             <Download className="h-3.5 w-3.5" />
             <span>Save once</span>
@@ -57,12 +57,12 @@ export function MediaCard({
           src={inlineUrl}
           controls
           preload="metadata"
-          className="max-h-72 w-full rounded-lg bg-black"
+          className="max-h-72 w-full rounded-[4px] bg-black"
         />
       ) : (
-        <div className="rounded-lg bg-[var(--surface-2)] p-3">
+        <div className="rounded-[4px] bg-[var(--surface-2)] p-3">
           <div className="mb-2 flex items-center gap-2 text-xs text-[var(--text-muted)]">
-            <Music className="h-4 w-4 text-[var(--text)]" />
+            <Music className="h-4 w-4 text-[var(--accent)]" />
             <span className="truncate font-medium text-[var(--text)]">
               {middleEllipsis(item.name, 30)}
             </span>

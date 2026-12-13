@@ -22,9 +22,9 @@ export function PinGate({
         <motion.div
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          className="w-full max-w-sm rounded-2xl card-surface p-8 text-center"
+          className="w-full max-w-sm rounded-[8px] card-surface p-8 text-center"
         >
-          <XtempsMark className="mx-auto h-7 w-7 text-[var(--text)]" />
+          <XtempsMark accentCenter className="mx-auto h-8 w-8 text-[var(--text)]" />
           <h1 className="mt-5 text-lg font-medium tracking-tight text-[var(--text)]">
             Private room
           </h1>
@@ -105,9 +105,9 @@ export function PinGate({
       <motion.div
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-sm rounded-2xl card-surface p-8 text-center"
+        className="w-full max-w-sm rounded-[8px] card-surface p-8 text-center"
       >
-        <XtempsMark className="mx-auto h-7 w-7 text-[var(--text)]" />
+        <XtempsMark accentCenter className="mx-auto h-8 w-8 text-[var(--text)]" />
         <h1 className="mt-5 text-lg font-medium tracking-tight text-[var(--text)]">
           Enter room PIN
         </h1>
@@ -137,13 +137,13 @@ export function PinGate({
               onKeyDown={(e) => handleKeyDown(i, e)}
               onPaste={handlePaste}
               aria-label={`PIN digit ${i + 1}`}
-              className="h-12 w-10 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-2)] text-center font-mono text-lg font-medium tabular-nums text-[var(--text)] transition focus:border-[var(--text)] focus:outline-none sm:h-13 sm:w-11"
+              className="h-12 w-10 rounded-[5px] border border-[var(--border-strong)] bg-[var(--surface-2)] text-center font-mono text-lg font-medium tabular-nums text-[var(--text)] transition focus:border-[var(--accent)] focus:outline-none sm:h-13 sm:w-11"
             />
           ))}
         </motion.div>
 
         {error && (
-          <p className="mt-4 text-xs font-medium text-[#ff5a42]">{error}</p>
+          <p className="mt-4 text-xs font-medium text-[#ff6a33]">{error}</p>
         )}
       </motion.div>
     </div>

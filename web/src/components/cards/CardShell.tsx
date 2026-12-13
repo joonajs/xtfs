@@ -28,8 +28,10 @@ export function CardShell({
       data-item-id={itemId}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      className={`group relative rounded-xl card-surface card-spotlight ${className} ${
-        burn ? 'border-[#ff3b1f]/30 hover:border-[#ff3b1f]/50' : ''
+      className={`group relative rounded-[6px] card-surface card-spotlight ${className} ${
+        burn
+          ? 'border-[#ff4500]/40 hover:border-[#ff4500]/70'
+          : 'hover:border-[var(--border-strong)]'
       }`}
     >
       {children}

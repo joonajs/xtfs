@@ -26,7 +26,7 @@ export function FileCard({
       )}
 
       <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--surface-2)] font-mono text-[10px] font-medium text-[var(--text-muted)]">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[4px] border border-[var(--border)] border-l-2 border-l-[var(--accent)] bg-[var(--surface-2)] font-mono text-[10px] font-semibold text-[var(--text)]">
           {ext}
         </div>
 
@@ -42,10 +42,8 @@ export function FileCard({
         <a
           href={dlUrl}
           download={item.name}
-          className={`inline-flex h-11 sm:h-8 shrink-0 items-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition active:scale-[0.98] ${
-            item.burn
-              ? 'bg-[#ff3b1f] text-white hover:opacity-95'
-              : 'btn-primary hover:opacity-90'
+          className={`inline-flex h-11 sm:h-8 shrink-0 items-center gap-1.5 rounded-[4px] px-3.5 text-xs font-medium transition active:scale-[0.98] ${
+            item.burn ? 'btn-accent' : 'btn-primary hover:opacity-90'
           }`}
         >
           {item.burn ? <Flame className="h-3.5 w-3.5" /> : <Download className="h-3.5 w-3.5" />}

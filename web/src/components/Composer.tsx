@@ -59,8 +59,8 @@ export function Composer({
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 px-3 pb-[calc(12px+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pb-[calc(20px+env(safe-area-inset-bottom))]">
       <div data-shatter className="pointer-events-auto mx-auto max-w-[680px]">
         <div
-          className={`flex items-end gap-1.5 rounded-2xl glass-surface p-1.5 shadow-[var(--shadow-float)] transition-colors ${
-            burn ? 'border-[#ff3b1f]/50' : 'border-[var(--border-strong)]'
+          className={`flex items-end gap-1.5 rounded-[8px] glass-surface p-1.5 shadow-[var(--shadow-float)] transition-colors focus-within:border-[var(--accent)]/60 ${
+            burn ? 'border-[var(--accent)]/70' : ''
           }`}
         >
           <input
@@ -76,7 +76,7 @@ export function Composer({
             onClick={() => fileInputRef.current?.click()}
             title="Attach files"
             aria-label="Attach files"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[var(--text-muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--text)] active:scale-95 cursor-pointer"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[5px] text-[var(--text-muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--text)] active:scale-95 cursor-pointer"
           >
             <Paperclip className="h-[18px] w-[18px]" />
           </button>
@@ -101,9 +101,9 @@ export function Composer({
             aria-pressed={burn}
             title={burn ? 'Burn after read is on' : 'Burn after read'}
             aria-label="Toggle burn after read"
-            className={`flex h-11 min-w-[44px] shrink-0 items-center justify-center gap-1 rounded-xl px-2.5 text-xs font-medium transition active:scale-95 cursor-pointer ${
+            className={`flex h-11 min-w-[44px] shrink-0 items-center justify-center gap-1 rounded-[5px] px-2.5 text-xs font-medium transition active:scale-95 cursor-pointer ${
               burn
-                ? 'bg-[#ff3b1f]/15 text-[#ff5a42]'
+                ? 'border border-[var(--accent)]/50 bg-[var(--accent)]/15 text-[#ff6a33]'
                 : 'text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]'
             }`}
           >
@@ -116,11 +116,9 @@ export function Composer({
             onClick={() => void submit()}
             disabled={!canSend}
             aria-label="Send"
-            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition active:scale-95 ${
+            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[5px] transition active:scale-95 ${
               canSend
-                ? burn
-                  ? 'bg-[#ff3b1f] text-white hover:opacity-95 cursor-pointer'
-                  : 'btn-primary hover:opacity-90 cursor-pointer'
+                ? 'btn-accent cursor-pointer'
                 : 'bg-[var(--surface-2)] text-[var(--text-subtle)] opacity-60 cursor-not-allowed'
             }`}
           >

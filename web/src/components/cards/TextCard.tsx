@@ -59,10 +59,10 @@ export function TextCard({
         <div className="mb-3">
           <BurnBadge label="One-time note" />
         </div>
-        <div className="rounded-lg bg-[var(--surface-2)]/70 p-4">
+        <div className="rounded-[4px] border border-dashed border-[var(--accent)]/40 bg-[var(--surface-2)]/70 p-4">
           <div className="space-y-2 opacity-60" aria-hidden="true">
-            <div className="h-2.5 w-4/5 rounded-full bg-[var(--surface-3)]" />
-            <div className="h-2.5 w-3/5 rounded-full bg-[var(--surface-3)]" />
+            <div className="h-2.5 w-4/5 rounded-[2px] bg-[var(--surface-3)]" />
+            <div className="h-2.5 w-3/5 rounded-[2px] bg-[var(--surface-3)]" />
           </div>
           <div className="mt-4 flex items-center justify-between gap-2">
             <span className="text-xs tabular-nums text-[var(--text-muted)]">
@@ -72,7 +72,7 @@ export function TextCard({
               type="button"
               disabled={revealing}
               onClick={() => void handleReveal()}
-              className="inline-flex h-11 sm:h-8 items-center gap-1.5 rounded-lg bg-[#ff3b1f] px-3.5 text-xs font-medium text-white transition hover:opacity-95 active:scale-[0.98] cursor-pointer"
+              className="inline-flex h-11 sm:h-8 items-center gap-1.5 rounded-[4px] btn-accent px-3.5 text-xs font-medium transition active:scale-[0.98] cursor-pointer"
             >
               <Eye className="h-3.5 w-3.5" />
               <span>{revealing ? 'Revealing…' : 'Reveal once'}</span>
@@ -110,7 +110,7 @@ export function TextCard({
             href={classification.url.href}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-11 sm:h-8 shrink-0 items-center gap-1 rounded-lg btn-primary px-3 text-xs font-medium transition hover:opacity-90"
+            className="inline-flex h-11 sm:h-8 shrink-0 items-center gap-1 rounded-[4px] btn-accent px-3 text-xs font-medium transition active:scale-[0.98]"
           >
             <span>Open</span>
             <ArrowUpRight className="h-3.5 w-3.5" />
@@ -138,7 +138,7 @@ export function TextCard({
           <button
             type="button"
             onClick={triggerCopy}
-            className="absolute right-2 top-2 z-10 inline-flex h-11 sm:h-7 items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-1)]/90 px-3 sm:px-2 text-xs font-medium text-[var(--text-muted)] backdrop-blur-sm transition hover:text-[var(--text)] cursor-pointer"
+            className="absolute right-2 top-2 z-10 inline-flex h-11 sm:h-7 items-center gap-1.5 rounded-[4px] border border-[var(--border-strong)] bg-[var(--surface-1)]/95 px-3 sm:px-2 text-xs font-medium text-[var(--text-muted)] backdrop-blur-sm transition hover:border-[var(--accent)]/60 hover:text-[var(--text)] cursor-pointer"
           >
             {copied ? (
               <Check className="h-3 w-3 text-[var(--live)]" />
@@ -149,7 +149,7 @@ export function TextCard({
           </button>
 
           <div
-            className={`code-scroll overflow-x-auto rounded-lg bg-[var(--surface-2)]/80 p-3 pr-20 font-mono text-xs leading-relaxed text-[var(--text)] ${
+            className={`code-scroll overflow-x-auto rounded-[4px] border border-[var(--border)] bg-[var(--surface-2)]/85 p-3 pr-20 font-mono text-xs leading-relaxed text-[var(--text)] ${
               !expanded && isLong ? 'max-h-48 overflow-y-hidden' : 'max-h-[420px] overflow-y-auto'
             }`}
           >

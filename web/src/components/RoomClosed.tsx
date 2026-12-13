@@ -29,14 +29,14 @@ function AmbientAshCanvas() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     const glyphs = ['0', '1', '·', '░'];
-    const motes = Array.from({ length: 38 }, () => ({
+    const motes = Array.from({ length: 44 }, () => ({
       x: Math.random() * w,
       y: Math.random() * h,
-      vy: -(0.16 + Math.random() * 0.36),
-      vx: (Math.random() - 0.5) * 0.14,
-      alpha: 0.06 + Math.random() * 0.14,
+      vy: -(0.18 + Math.random() * 0.42),
+      vx: (Math.random() - 0.5) * 0.16,
+      alpha: 0.08 + Math.random() * 0.18,
       ch: glyphs[Math.floor(Math.random() * glyphs.length)]!,
-      orange: Math.random() < 0.22,
+      orange: Math.random() < 0.32,
     }));
 
     let rafId = 0;
@@ -51,7 +51,7 @@ function AmbientAshCanvas() {
           m.x = Math.random() * w;
         }
         ctx.fillStyle = m.orange
-          ? `rgba(255, 59, 31, ${m.alpha})`
+          ? `rgba(255, 69, 0, ${m.alpha})`
           : `rgba(148, 148, 160, ${m.alpha})`;
         ctx.fillText(m.ch, m.x, m.y);
       }
@@ -78,12 +78,12 @@ export function RoomClosed({ shatterRects }: { shatterRects: ShatterRect[] }) {
       <AsciiExplosionCanvas rects={shatterRects} onComplete={() => {}} />
 
       <motion.div
-        initial={{ opacity: 0, y: 6 }}
+        initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.52, duration: 0.4, ease: 'easeOut' }}
+        transition={{ delay: 0.78, duration: 0.42, ease: 'easeOut' }}
         className="relative z-10 max-w-sm text-center"
       >
-        <XtempsMark className="mx-auto h-7 w-7 text-[var(--text)] opacity-85" />
+        <XtempsMark accentCenter className="mx-auto h-9 w-9 text-[var(--text)]" />
         <h1 className="mt-5 text-lg font-medium tracking-[-0.02em] text-[var(--text)]">
           Room destroyed
         </h1>

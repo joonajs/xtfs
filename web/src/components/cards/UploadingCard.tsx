@@ -19,7 +19,7 @@ export function UploadingCard({
         {task.status === 'error' ? (
           <AlertCircle className="h-5 w-5 shrink-0 text-[#ff5a42]" />
         ) : (
-          <span className="w-9 shrink-0 font-mono text-xs font-medium tabular-nums text-[var(--text)]">
+          <span className="w-9 shrink-0 font-mono text-xs font-semibold tabular-nums text-[var(--accent)]">
             {pct}%
           </span>
         )}
@@ -42,18 +42,16 @@ export function UploadingCard({
           type="button"
           onClick={task.status === 'error' ? () => onDismiss(task.tempId) : task.cancel}
           aria-label={task.status === 'error' ? 'Dismiss error' : 'Cancel upload'}
-          className="flex h-11 w-11 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--text)] cursor-pointer"
+          className="flex h-11 w-11 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-[4px] text-[var(--text-muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--text)] cursor-pointer"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
 
       {task.status === 'uploading' && (
-        <div className="mt-3 h-0.5 w-full overflow-hidden rounded-full bg-[var(--surface-3)]">
+        <div className="mt-3 h-0.5 w-full overflow-hidden bg-[var(--surface-3)]">
           <div
-            className={`h-full transition-all duration-150 ${
-              task.burn ? 'bg-[#ff3b1f]' : 'bg-[var(--text)]'
-            }`}
+            className="h-full bg-[var(--accent)] transition-all duration-150"
             style={{ width: `${pct}%` }}
           />
         </div>

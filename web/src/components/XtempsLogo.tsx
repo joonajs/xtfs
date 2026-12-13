@@ -1,4 +1,10 @@
-export function XtempsMark({ className = 'h-5 w-5' }: { className?: string }) {
+export function XtempsMark({
+  className = 'h-5 w-5',
+  accentCenter = true,
+}: {
+  className?: string;
+  accentCenter?: boolean;
+}) {
   return (
     <svg
       viewBox="0 0 180 180"
@@ -8,7 +14,13 @@ export function XtempsMark({ className = 'h-5 w-5' }: { className?: string }) {
       aria-hidden="true"
     >
       <rect x="0" y="0" width="60" height="60" />
-      <rect x="60" y="60" width="60" height="60" />
+      <rect
+        x="60"
+        y="60"
+        width="60"
+        height="60"
+        fill={accentCenter ? 'var(--accent, #ff4500)' : 'currentColor'}
+      />
       <rect x="120" y="0" width="60" height="60" />
       <rect x="120" y="120" width="60" height="60" />
       <rect x="0" y="120" width="60" height="60" />
@@ -16,7 +28,13 @@ export function XtempsMark({ className = 'h-5 w-5' }: { className?: string }) {
   );
 }
 
-export function XtempsLogo({ className = 'h-4 w-auto' }: { className?: string }) {
+export function XtempsLogo({
+  className = 'h-5 w-auto',
+  accentCenter = true,
+}: {
+  className?: string;
+  accentCenter?: boolean;
+}) {
   return (
     <svg
       viewBox="0 0 1114 180"
@@ -27,7 +45,10 @@ export function XtempsLogo({ className = 'h-4 w-auto' }: { className?: string })
       aria-label="XTEMPS"
     >
       <path d="M0 0H60V60H0V0Z" />
-      <path d="M60 60H120V120H60V60Z" />
+      <path
+        d="M60 60H120V120H60V60Z"
+        fill={accentCenter ? 'var(--accent, #ff4500)' : 'currentColor'}
+      />
       <path d="M120 0H180V60H120V0Z" />
       <path d="M120 120H180V180H120V120Z" />
       <path d="M0 120H60V180H0V120Z" />
@@ -53,7 +74,7 @@ export function XtempsLoader({ className = 'h-6 w-6' }: { className?: string }) 
       aria-label="Loading"
     >
       <rect x="0" y="0" width="60" height="60" className="animate-pulse" />
-      <rect x="60" y="60" width="60" height="60" opacity="0.9" />
+      <rect x="60" y="60" width="60" height="60" fill="var(--accent, #ff4500)" />
       <rect
         x="120"
         y="0"

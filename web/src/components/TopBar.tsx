@@ -62,40 +62,42 @@ export function TopBar({
   return (
     <header
       data-shatter
-      className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--bg)]/80 backdrop-blur-md"
+      className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--bg)]/90 backdrop-blur-md"
     >
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-        <div className="flex min-w-0 items-center gap-3">
-          <XtempsLogo className="hidden h-[14px] w-auto shrink-0 text-[var(--text)] sm:block" />
-          <XtempsMark className="h-[18px] w-[18px] shrink-0 text-[var(--text)] sm:hidden" />
-          <h1 className="truncate text-sm font-normal text-[var(--text-muted)]">
+      <div className="mx-auto flex h-[60px] max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+        <div className="flex min-w-0 items-center gap-3.5">
+          <XtempsLogo className="hidden h-[20px] w-auto shrink-0 text-[var(--text)] sm:block" />
+          <XtempsMark className="h-[22px] w-[22px] shrink-0 text-[var(--text)] sm:hidden" />
+          <span className="h-4 w-px shrink-0 bg-[var(--border-strong)]" aria-hidden="true" />
+          <h1 className="truncate text-sm font-medium tracking-tight text-[var(--text)]">
             {room.name}
           </h1>
         </div>
 
-        <div className="flex items-center gap-1 sm:gap-2">
-          <div className="hidden md:flex items-center gap-2.5 pr-2 text-xs text-[var(--text-subtle)] tabular-nums">
+        <div className="flex items-center gap-2 sm:gap-2.5">
+          <div className="hidden md:flex items-center gap-2.5 pr-1 text-xs text-[var(--text-muted)] tabular-nums">
             <span>
               {peers.length} {peers.length === 1 ? 'device' : 'devices'}
             </span>
             {room.expiresAt !== null && (
               <>
-                <span aria-hidden="true">·</span>
+                <span className="text-[var(--text-subtle)]" aria-hidden="true">·</span>
                 <TtlRing expiresAt={room.expiresAt} />
               </>
             )}
-            <span aria-hidden="true">·</span>
+            <span className="text-[var(--text-subtle)]" aria-hidden="true">·</span>
             <span title={`Storage used: ${formatBytes(room.usedBytes)} of ${formatBytes(room.maxSize)}`}>
               {formatBytes(room.usedBytes)} / {formatBytes(room.maxSize)}
             </span>
+            <span className="ml-1 h-4 w-px bg-[var(--border)]" aria-hidden="true" />
           </div>
 
           <button
             type="button"
             onClick={onOpenShare}
-            className="inline-flex h-11 sm:h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-[var(--text-muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--text)] active:scale-[0.98] cursor-pointer"
+            className="inline-flex h-11 sm:h-9 items-center gap-1.5 rounded-[4px] border border-[var(--border-strong)] bg-[var(--surface-1)] px-3.5 text-xs font-medium text-[var(--text)] transition hover:border-[var(--text)]/45 hover:bg-[var(--surface-2)] active:scale-[0.98] cursor-pointer"
           >
-            <QrCode className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+            <QrCode className="h-4 w-4 sm:h-3.5 sm:w-3.5 text-[var(--text-muted)]" />
             <span>Share</span>
           </button>
 
@@ -114,20 +116,20 @@ export function TopBar({
             onKeyUp={stopHold}
             title="Hold to destroy room and wipe all files"
             aria-label="Hold to destroy room"
-            className={`relative inline-flex h-11 min-w-[44px] sm:min-w-0 sm:h-8 select-none items-center justify-center gap-1.5 overflow-hidden rounded-lg px-3 text-xs font-medium transition cursor-pointer ${
+            className={`relative inline-flex h-11 min-w-[44px] sm:min-w-0 sm:h-9 select-none items-center justify-center gap-1.5 overflow-hidden rounded-[4px] border px-3.5 text-xs font-medium transition cursor-pointer ${
               holdProgress > 0
-                ? 'text-white'
-                : 'text-[var(--text-subtle)] hover:bg-[#ff3b1f]/10 hover:text-[#ff5a42]'
+                ? 'border-[var(--accent)] text-white'
+                : 'border-[var(--accent)]/40 bg-[var(--accent)]/10 text-[#ff6a33] hover:border-[var(--accent)] hover:bg-[var(--accent)]/18'
             }`}
           >
             <span
-              className="pointer-events-none absolute inset-y-0 left-0 bg-[#ff3b1f] transition-none"
+              className="pointer-events-none absolute inset-y-0 left-0 bg-[var(--accent)] transition-none"
               style={{ width: `${holdProgress * 100}%` }}
               aria-hidden="true"
             />
             <Flame className="relative h-4 w-4 sm:h-3.5 sm:w-3.5" />
             <span className="relative hidden sm:inline">
-              {holdProgress > 0 ? 'Ending…' : 'End'}
+              {holdProgress > 0 ? 'Ending…' : 'End room'}
             </span>
           </button>
         </div>

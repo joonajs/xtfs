@@ -66,7 +66,7 @@ export function ShareSheet({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.15 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
           onClick={onClose}
         >
           <motion.div
@@ -78,7 +78,7 @@ export function ShareSheet({
             exit={{ opacity: 0, scale: 0.96, y: 6 }}
             transition={{ duration: 0.18, ease: 'easeOut' }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-1)] p-6 shadow-[var(--shadow-float)]"
+            className="w-full max-w-sm rounded-[8px] border border-[var(--border-strong)] bg-[var(--surface-1)] p-6 shadow-[var(--shadow-float)]"
           >
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -94,14 +94,14 @@ export function ShareSheet({
                 type="button"
                 onClick={onClose}
                 aria-label="Close share sheet"
-                className="flex h-11 w-11 sm:h-8 sm:w-8 items-center justify-center rounded-lg text-[var(--text-muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--text)] cursor-pointer"
+                className="flex h-11 w-11 sm:h-8 sm:w-8 items-center justify-center rounded-[4px] border border-[var(--border)] text-[var(--text-muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--text)] cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             <div className="mt-5 flex justify-center">
-              <div className="rounded-xl bg-white p-3.5">
+              <div className="rounded-[6px] bg-white p-3.5">
                 <img
                   src="/api/qr.svg"
                   alt="Room QR code"
@@ -114,14 +114,14 @@ export function ShareSheet({
               Scan on another device on the same Wi-Fi
             </p>
 
-            <div className="mt-4 flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-1.5 pl-3">
+            <div className="mt-4 flex items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-2)] p-1.5 pl-3">
               <span className="min-w-0 flex-1 truncate font-mono text-xs text-[var(--text-muted)]">
                 {shareUrl}
               </span>
               <button
                 type="button"
                 onClick={handleCopy}
-                className="inline-flex h-10 sm:h-8 shrink-0 items-center gap-1.5 rounded-lg btn-primary px-3 text-xs font-medium transition hover:opacity-90 active:scale-[0.98] cursor-pointer"
+                className="inline-flex h-10 sm:h-8 shrink-0 items-center gap-1.5 rounded-[4px] btn-accent px-3 text-xs font-medium transition active:scale-[0.98] cursor-pointer"
               >
                 {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                 <span>{copied ? 'Copied' : 'Copy'}</span>
@@ -132,7 +132,7 @@ export function ShareSheet({
               <button
                 type="button"
                 onClick={() => void handleNativeShare()}
-                className="mt-2.5 flex h-11 sm:h-9 w-full items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-xs font-medium text-[var(--text)] transition hover:bg-[var(--surface-3)] cursor-pointer"
+                className="mt-2.5 flex h-11 sm:h-9 w-full items-center justify-center gap-2 rounded-[4px] border border-[var(--border-strong)] bg-[var(--surface-2)] text-xs font-medium text-[var(--text)] transition hover:bg-[var(--surface-3)] cursor-pointer"
               >
                 <Share2 className="h-3.5 w-3.5" />
                 <span>More sharing options</span>

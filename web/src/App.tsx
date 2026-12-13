@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { MotionConfig } from 'motion/react';
 import { AsciiBurnBurst } from './components/AsciiExplosionCanvas';
+import { AsciiStageCanvas } from './components/AsciiRadar';
 import { Composer } from './components/Composer';
 import { DropOverlay } from './components/DropOverlay';
 import { EmptyState } from './components/EmptyState';
@@ -39,6 +40,7 @@ export function App() {
   const [shareOpen, setShareOpen] = useState(false);
   const [burn, setBurn] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [radarHovered, setRadarHovered] = useState(false);
 
   const dragDepthRef = useRef(0);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -124,9 +126,20 @@ export function App() {
     return () => window.removeEventListener('paste', onPaste);
   }, [status.kind, uploadFiles, sendText]);
 
+  const isEmpty = items.length === 0 && uploads.length === 0;
+
   return (
     <MotionConfig reducedMotion="user">
       <div className="relative min-h-[100dvh]">
+        {status.kind === 'ready' && (
+          <AsciiStageCanvas
+            dimmed={!isEmpty}
+            armed={burn}
+            hovered={radarHovered}
+            peerCount={peers.length}
+          />
+        )}
+
         <div className="relative z-10">
           {status.kind === 'loading' && (
             <div className="flex min-h-[100dvh] items-center justify-center">
@@ -160,10 +173,10 @@ export function App() {
               )}
 
               <main className="mx-auto max-w-6xl px-4 pb-36 pt-5 sm:px-6 sm:pt-7">
-                {items.length === 0 && uploads.length === 0 ? (
+                {isEmpty ? (
                   <EmptyState
                     armed={burn}
-                    peerCount={peers.length}
+                    onHoverChange={setRadarHovered}
                     onPickFiles={() => fileInputRef.current?.click()}
                   />
                 ) : (

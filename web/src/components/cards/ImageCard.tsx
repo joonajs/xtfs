@@ -35,8 +35,8 @@ export function ImageCard({
         <div className="mb-3">
           <BurnBadge label="One-time photo" />
         </div>
-        <div className="flex flex-col items-center justify-center rounded-lg bg-[var(--surface-2)]/70 px-4 py-6 text-center">
-          <Flame className="h-5 w-5 text-[#ff3b1f]" />
+        <div className="flex flex-col items-center justify-center rounded-[4px] border border-dashed border-[var(--accent)]/40 bg-[var(--surface-2)]/70 px-4 py-6 text-center">
+          <Flame className="h-5 w-5 text-[var(--accent)]" />
           <p className="mt-2 max-w-full truncate text-sm font-medium text-[var(--text)]">
             {middleEllipsis(item.name, 30)}
           </p>
@@ -46,7 +46,7 @@ export function ImageCard({
           <a
             href={dlUrl}
             download={item.name}
-            className="mt-4 inline-flex h-11 sm:h-9 items-center gap-1.5 rounded-lg bg-[#ff3b1f] px-4 text-xs font-medium text-white transition hover:opacity-95 active:scale-[0.98]"
+            className="mt-4 inline-flex h-11 sm:h-9 items-center gap-1.5 rounded-[4px] btn-accent px-4 text-xs font-medium transition active:scale-[0.98]"
           >
             <Download className="h-3.5 w-3.5" />
             <span>Download once</span>
@@ -60,7 +60,7 @@ export function ImageCard({
   return (
     <>
       <CardShell itemId={item.id} className="p-3">
-        <div className="relative overflow-hidden rounded-lg bg-[var(--surface-2)]">
+        <div className="relative overflow-hidden rounded-[4px] bg-[var(--surface-2)]">
           <button
             type="button"
             onClick={() => setLightbox(true)}
@@ -78,7 +78,7 @@ export function ImageCard({
             type="button"
             onClick={() => setLightbox(true)}
             aria-label="Open full view"
-            className="card-actions absolute right-2 top-2 flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-md bg-black/70 text-white backdrop-blur-md transition hover:bg-black/90 cursor-pointer"
+            className="card-actions absolute right-2 top-2 flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-[4px] bg-black/75 text-white backdrop-blur-md transition hover:bg-black/95 cursor-pointer"
           >
             <Maximize2 className="h-3.5 w-3.5" />
           </button>
@@ -125,7 +125,7 @@ export function ImageCard({
                 <a
                   href={dlUrl}
                   download={item.name}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-white/12 px-3 text-xs font-medium text-white transition hover:bg-white/20"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-[4px] bg-white/12 px-3 text-xs font-medium text-white transition hover:bg-white/20"
                 >
                   <Download className="h-3.5 w-3.5" />
                   <span>Save</span>
@@ -137,7 +137,7 @@ export function ImageCard({
                     onDelete(item.id);
                   }}
                   aria-label="Delete image"
-                  className="flex h-10 w-10 items-center justify-center rounded-lg bg-white/10 text-white transition hover:bg-[#ff3b1f] cursor-pointer"
+                  className="flex h-10 w-10 items-center justify-center rounded-[4px] bg-white/10 text-white transition hover:bg-[var(--accent)] cursor-pointer"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -145,7 +145,7 @@ export function ImageCard({
                   type="button"
                   onClick={() => setLightbox(false)}
                   aria-label="Close lightbox"
-                  className="flex h-10 w-10 items-center justify-center rounded-lg bg-white/10 text-white transition hover:bg-white/20 cursor-pointer"
+                  className="flex h-10 w-10 items-center justify-center rounded-[4px] bg-white/10 text-white transition hover:bg-white/20 cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -160,7 +160,7 @@ export function ImageCard({
               src={inlineUrl}
               alt={item.name}
               onClick={(e) => e.stopPropagation()}
-              className="max-h-[80dvh] max-w-full rounded-xl object-contain"
+              className="max-h-[80dvh] max-w-full rounded-[6px] object-contain"
             />
           </motion.div>
         )}
