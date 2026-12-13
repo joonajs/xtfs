@@ -11,6 +11,7 @@ import { RoomClosed } from './components/RoomClosed';
 import { ShareSheet } from './components/ShareSheet';
 import { Toasts } from './components/Toasts';
 import { TopBar } from './components/TopBar';
+import { XtempsLoader } from './components/XtempsLogo';
 import { useRoom } from './lib/useRoom';
 
 export function App() {
@@ -126,15 +127,10 @@ export function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="relative min-h-[100dvh]">
-        {/* Architectural dot matrix + horizon light + film grain */}
-        <div className="tech-grid pointer-events-none fixed inset-0 z-0" aria-hidden="true" />
-        <div className="horizon-glow pointer-events-none fixed inset-0 z-0" aria-hidden="true" />
-        <div className="grain-overlay pointer-events-none fixed inset-0 z-0" aria-hidden="true" />
-
         <div className="relative z-10">
           {status.kind === 'loading' && (
             <div className="flex min-h-[100dvh] items-center justify-center">
-              <div className="h-5 w-5 animate-spin rounded-full border-2 border-[var(--border-strong)] border-t-[var(--text)]" />
+              <XtempsLoader className="h-6 w-6 text-[var(--text-muted)]" />
             </div>
           )}
 
@@ -157,8 +153,8 @@ export function App() {
               {peers.length > 0 && (
                 <div className="mx-auto flex max-w-6xl items-center justify-between px-4 pt-3 sm:hidden">
                   <PeerStack peers={peers} myPeerId={identity.peerId} />
-                  <span className="font-mono text-[10px] uppercase tracking-wider tabular-nums text-[var(--text-muted)]">
-                    {peers.length} {peers.length === 1 ? 'peer' : 'peers'}
+                  <span className="text-xs tabular-nums text-[var(--text-subtle)]">
+                    {peers.length} {peers.length === 1 ? 'device' : 'devices'}
                   </span>
                 </div>
               )}
@@ -167,6 +163,7 @@ export function App() {
                 {items.length === 0 && uploads.length === 0 ? (
                   <EmptyState
                     armed={burn}
+                    peerCount={peers.length}
                     onPickFiles={() => fileInputRef.current?.click()}
                   />
                 ) : (

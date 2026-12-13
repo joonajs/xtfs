@@ -1,5 +1,4 @@
 import type { PointerEvent, ReactNode } from 'react';
-import { CornerBrackets } from '../CornerBrackets';
 
 export function CardShell({
   itemId,
@@ -29,11 +28,10 @@ export function CardShell({
       data-item-id={itemId}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      className={`group relative rounded-[10px] card-surface card-spotlight ${className} ${
-        burn ? 'border-[#ff3b1f]/30 hover:border-[#ff3b1f]/55' : ''
+      className={`group relative rounded-xl card-surface card-spotlight ${className} ${
+        burn ? 'border-[#ff3b1f]/30 hover:border-[#ff3b1f]/50' : ''
       }`}
     >
-      <CornerBrackets tone={burn ? 'burn' : 'default'} size={6} />
       {children}
     </div>
   );

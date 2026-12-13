@@ -30,11 +30,11 @@ export function CardMeta({
   };
 
   return (
-    <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--border)] pt-2.5 font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+    <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--border)] pt-2.5 text-xs text-[var(--text-subtle)]">
       <div className="flex min-w-0 items-center gap-1.5">
         <span className="truncate">{item.from.device}</span>
-        <span className="text-[var(--text-subtle)]">//</span>
-        <span className="shrink-0 tabular-nums text-[var(--text-subtle)]">
+        <span aria-hidden="true">·</span>
+        <span className="shrink-0 tabular-nums">
           {formatRelativeTime(item.createdAt, nowMs)}
         </span>
       </div>
@@ -73,7 +73,7 @@ export function CardMeta({
           onClick={() => onDelete(item.id)}
           title="Delete"
           aria-label={`Delete ${item.name}`}
-          className="flex h-11 w-11 sm:h-7 sm:w-7 items-center justify-center rounded-md text-[var(--text-muted)] transition hover:bg-[#ff3b1f]/15 hover:text-[#ff3b1f] cursor-pointer"
+          className="flex h-11 w-11 sm:h-7 sm:w-7 items-center justify-center rounded-md text-[var(--text-muted)] transition hover:bg-[#ff3b1f]/12 hover:text-[#ff5a42] cursor-pointer"
         >
           <Trash2 className="h-3.5 w-3.5" />
         </button>

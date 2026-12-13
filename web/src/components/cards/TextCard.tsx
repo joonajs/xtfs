@@ -1,10 +1,28 @@
-import { useState } from 'react';
-import { Check, ChevronDown, ChevronUp, Copy, ExternalLink, Eye, Flame, Globe } from 'lucide-react';
+import { Fragment, useState } from 'react';
+import { ArrowUpRight, Check, ChevronDown, ChevronUp, Copy, Eye } from 'lucide-react';
 import { classifyText } from '../../lib/format';
 import type { RoomItem } from '../../lib/types';
 import { BurnBadge } from '../BurnBadge';
 import { CardMeta } from './CardMeta';
 import { CardShell } from './CardShell';
+
+function BreakableUrl({ href }: { href: string }) {
+  const parts = href.split('/');
+  return (
+    <>
+      {parts.map((part, i) => (
+        <Fragment key={i}>
+          {part}
+          {i < parts.length - 1 && (
+            <>
+              /<wbr />
+            </>
+          )}
+        </Fragment>
+      ))}
+    </>
+  );
+}
 
 export function TextCard({
   item,
@@ -39,25 +57,27 @@ export function TextCard({
     return (
       <CardShell itemId={item.id} burn>
         <div className="mb-3">
-          <BurnBadge label="1× BURN NOTE" />
+          <BurnBadge label="One-time note" />
         </div>
-        <div className="rounded-lg border border-dashed border-[#ff3b1f]/35 bg-[#ff3b1f]/[0.05] p-4 text-center">
-          <div className="flex items-center justify-center gap-2 font-mono text-xs tracking-widest text-[#ff5a42]/80 select-none">
-            <Flame className="h-4 w-4 text-[#ff3b1f]" />
-            <span>▓▒░ 0x4A · CIPHER ░▒▓</span>
+        <div className="rounded-lg bg-[var(--surface-2)]/70 p-4">
+          <div className="space-y-2 opacity-60" aria-hidden="true">
+            <div className="h-2.5 w-4/5 rounded-full bg-[var(--surface-3)]" />
+            <div className="h-2.5 w-3/5 rounded-full bg-[var(--surface-3)]" />
           </div>
-          <p className="mt-1.5 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
-            {item.size} BYTES // HIDDEN
-          </p>
-          <button
-            type="button"
-            disabled={revealing}
-            onClick={() => void handleReveal()}
-            className="mt-3 inline-flex h-11 sm:h-9 items-center gap-1.5 rounded-lg bg-[#ff3b1f] px-4 font-mono text-[11px] font-semibold uppercase tracking-wider text-white transition hover:opacity-95 active:scale-[0.98] cursor-pointer"
-          >
-            <Eye className="h-3.5 w-3.5" />
-            <span>{revealing ? 'Revealing…' : 'Reveal & burn'}</span>
-          </button>
+          <div className="mt-4 flex items-center justify-between gap-2">
+            <span className="text-xs tabular-nums text-[var(--text-muted)]">
+              {item.size} bytes hidden
+            </span>
+            <button
+              type="button"
+              disabled={revealing}
+              onClick={() => void handleReveal()}
+              className="inline-flex h-11 sm:h-8 items-center gap-1.5 rounded-lg bg-[#ff3b1f] px-3.5 text-xs font-medium text-white transition hover:opacity-95 active:scale-[0.98] cursor-pointer"
+            >
+              <Eye className="h-3.5 w-3.5" />
+              <span>{revealing ? 'Revealing…' : 'Reveal once'}</span>
+            </button>
+          </div>
         </div>
         <CardMeta item={item} nowMs={nowMs} hideDownload onDelete={onDelete} />
       </CardShell>
@@ -77,28 +97,23 @@ export function TextCard({
     return (
       <CardShell itemId={item.id}>
         <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-start gap-2.5">
-            <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--surface-2)] text-[var(--text)]">
-              <Globe className="h-4 w-4" />
-            </div>
-            <div className="min-w-0">
-              <p className="truncate font-mono text-xs font-semibold uppercase tracking-wider text-[var(--text)]">
-                {classification.displayHost}
-              </p>
-              <p className="mt-1 line-clamp-2 [overflow-wrap:anywhere] font-mono text-[11px] leading-relaxed text-[var(--text-muted)]">
-                {classification.url.href}
-              </p>
-            </div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium text-[var(--text)]">
+              {classification.displayHost}
+            </p>
+            <p className="mt-1 line-clamp-2 break-words font-mono text-xs leading-relaxed text-[var(--text-muted)]">
+              <BreakableUrl href={classification.url.href} />
+            </p>
           </div>
 
           <a
             href={classification.url.href}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-11 sm:h-8 shrink-0 items-center gap-1.5 rounded-lg btn-primary px-3 font-mono text-[11px] font-semibold uppercase tracking-wider transition hover:opacity-90"
+            className="inline-flex h-11 sm:h-8 shrink-0 items-center gap-1 rounded-lg btn-primary px-3 text-xs font-medium transition hover:opacity-90"
           >
             <span>Open</span>
-            <ExternalLink className="h-3 w-3" />
+            <ArrowUpRight className="h-3.5 w-3.5" />
           </a>
         </div>
 
@@ -119,14 +134,11 @@ export function TextCard({
 
     return (
       <CardShell itemId={item.id}>
-        <div className="mb-2.5 flex items-center justify-between gap-2">
-          <span className="rounded border border-[var(--border)] bg-[var(--surface-2)] px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
-            SRC // {lines.length}L
-          </span>
+        <div className="relative">
           <button
             type="button"
             onClick={triggerCopy}
-            className="inline-flex h-11 sm:h-7 items-center gap-1.5 rounded-md border border-[var(--border-strong)] bg-[var(--surface-2)] px-3 sm:px-2 font-mono text-[10px] font-medium uppercase tracking-wider text-[var(--text)] transition hover:bg-[var(--surface-3)] cursor-pointer"
+            className="absolute right-2 top-2 z-10 inline-flex h-11 sm:h-7 items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-1)]/90 px-3 sm:px-2 text-xs font-medium text-[var(--text-muted)] backdrop-blur-sm transition hover:text-[var(--text)] cursor-pointer"
           >
             {copied ? (
               <Check className="h-3 w-3 text-[var(--live)]" />
@@ -135,25 +147,25 @@ export function TextCard({
             )}
             <span>{copied ? 'Copied' : 'Copy'}</span>
           </button>
-        </div>
 
-        <div
-          className={`code-scroll overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-3 font-mono text-xs leading-relaxed text-[var(--text)] ${
-            !expanded && isLong ? 'max-h-48 overflow-y-hidden' : 'max-h-[420px] overflow-y-auto'
-          }`}
-        >
-          <div className="flex min-w-max gap-3">
-            <div
-              aria-hidden="true"
-              className="select-none text-right text-[10px] leading-relaxed text-[var(--text-subtle)] tabular-nums"
-            >
-              {lines.map((_, idx) => (
-                <div key={idx}>{String(idx + 1).padStart(2, '0')}</div>
-              ))}
+          <div
+            className={`code-scroll overflow-x-auto rounded-lg bg-[var(--surface-2)]/80 p-3 pr-20 font-mono text-xs leading-relaxed text-[var(--text)] ${
+              !expanded && isLong ? 'max-h-48 overflow-y-hidden' : 'max-h-[420px] overflow-y-auto'
+            }`}
+          >
+            <div className="flex min-w-max gap-3">
+              <div
+                aria-hidden="true"
+                className="select-none text-right text-[11px] leading-relaxed text-[var(--text-subtle)] tabular-nums"
+              >
+                {lines.map((_, idx) => (
+                  <div key={idx}>{idx + 1}</div>
+                ))}
+              </div>
+              <pre className="m-0 flex-1">
+                <code>{bodyText}</code>
+              </pre>
             </div>
-            <pre className="m-0 flex-1">
-              <code>{bodyText}</code>
-            </pre>
           </div>
         </div>
 
@@ -161,17 +173,17 @@ export function TextCard({
           <button
             type="button"
             onClick={() => setExpanded((e) => !e)}
-            className="mt-2 inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
+            className="mt-2 inline-flex items-center gap-1 text-xs text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
           >
             {expanded ? (
               <>
                 <ChevronUp className="h-3.5 w-3.5" />
-                <span>Collapse</span>
+                <span>Show less</span>
               </>
             ) : (
               <>
                 <ChevronDown className="h-3.5 w-3.5" />
-                <span>Expand all ({lines.length}L)</span>
+                <span>Show all {lines.length} lines</span>
               </>
             )}
           </button>

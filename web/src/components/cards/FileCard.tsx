@@ -20,13 +20,13 @@ export function FileCard({
   return (
     <CardShell itemId={item.id} burn={item.burn}>
       {item.burn && (
-        <div className="mb-3">
+        <div className="mb-2.5">
           <BurnBadge />
         </div>
       )}
 
       <div className="flex items-center gap-3">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--surface-2)] font-mono text-[10px] font-bold tracking-wider text-[var(--text)]">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--surface-2)] font-mono text-[10px] font-medium text-[var(--text-muted)]">
           {ext}
         </div>
 
@@ -34,7 +34,7 @@ export function FileCard({
           <p title={item.name} className="truncate text-sm font-medium text-[var(--text)]">
             {middleEllipsis(item.name, 32)}
           </p>
-          <p className="mt-0.5 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+          <p className="mt-0.5 text-xs tabular-nums text-[var(--text-muted)]">
             {formatBytes(item.size)}
           </p>
         </div>
@@ -42,14 +42,14 @@ export function FileCard({
         <a
           href={dlUrl}
           download={item.name}
-          className={`inline-flex h-11 sm:h-9 shrink-0 items-center gap-1.5 rounded-lg px-3.5 font-mono text-[11px] font-semibold uppercase tracking-wider transition active:scale-[0.98] ${
+          className={`inline-flex h-11 sm:h-8 shrink-0 items-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition active:scale-[0.98] ${
             item.burn
               ? 'bg-[#ff3b1f] text-white hover:opacity-95'
               : 'btn-primary hover:opacity-90'
           }`}
         >
           {item.burn ? <Flame className="h-3.5 w-3.5" /> : <Download className="h-3.5 w-3.5" />}
-          <span>{item.burn ? '1× Save' : 'Save'}</span>
+          <span>{item.burn ? 'Download once' : 'Save'}</span>
         </a>
       </div>
 

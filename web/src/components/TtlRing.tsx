@@ -24,41 +24,39 @@ export function TtlRing({ expiresAt }: { expiresAt: number }) {
 
   const progress = Math.max(0, Math.min(1, remaining / initialTotalRef.current));
   const urgent = remaining <= 60_000;
-  const r = 6.5;
+  const r = 6;
   const circumference = 2 * Math.PI * r;
   const dashOffset = circumference * (1 - progress);
 
   return (
-    <div
+    <span
       title="Time until room self-destructs"
-      className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 font-mono text-[11px] font-medium tabular-nums transition-colors ${
-        urgent
-          ? 'border-[#ff3b1f]/45 bg-[#ff3b1f]/12 text-[#ff5a42]'
-          : 'border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-muted)]'
+      className={`inline-flex items-center gap-1.5 text-xs tabular-nums ${
+        urgent ? 'text-[#ff5a42]' : 'text-[var(--text-muted)]'
       }`}
     >
-      <svg className="h-3.5 w-3.5 -rotate-90" viewBox="0 0 18 18" aria-hidden="true">
+      <svg className="h-3.5 w-3.5 -rotate-90" viewBox="0 0 16 16" aria-hidden="true">
         <circle
-          cx="9"
-          cy="9"
+          cx="8"
+          cy="8"
           r={r}
           fill="none"
           stroke="currentColor"
-          strokeOpacity="0.2"
-          strokeWidth="2"
+          strokeOpacity="0.22"
+          strokeWidth="1.75"
         />
         <circle
-          cx="9"
-          cy="9"
+          cx="8"
+          cy="8"
           r={r}
           fill="none"
           stroke="currentColor"
-          strokeWidth="2"
+          strokeWidth="1.75"
           strokeDasharray={circumference}
           strokeDashoffset={dashOffset}
         />
       </svg>
       <span>{formatCountdown(remaining)}</span>
-    </div>
+    </span>
   );
 }

@@ -1,9 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
-import { Flame } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
 import { AsciiExplosionCanvas, type ShatterRect } from './AsciiExplosionCanvas';
-import { CornerBrackets } from './CornerBrackets';
-import { ScrambleText } from './ScrambleText';
+import { XtempsMark } from './XtempsLogo';
 
 function AmbientAshCanvas() {
   const ref = useRef<HTMLCanvasElement | null>(null);
@@ -31,14 +29,14 @@ function AmbientAshCanvas() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     const glyphs = ['0', '1', '·', '░'];
-    const motes = Array.from({ length: 42 }, () => ({
+    const motes = Array.from({ length: 38 }, () => ({
       x: Math.random() * w,
       y: Math.random() * h,
-      vy: -(0.18 + Math.random() * 0.42),
-      vx: (Math.random() - 0.5) * 0.18,
-      alpha: 0.08 + Math.random() * 0.18,
+      vy: -(0.16 + Math.random() * 0.36),
+      vx: (Math.random() - 0.5) * 0.14,
+      alpha: 0.06 + Math.random() * 0.14,
       ch: glyphs[Math.floor(Math.random() * glyphs.length)]!,
-      orange: Math.random() < 0.25,
+      orange: Math.random() < 0.22,
     }));
 
     let rafId = 0;
@@ -74,46 +72,24 @@ function AmbientAshCanvas() {
 }
 
 export function RoomClosed({ shatterRects }: { shatterRects: ShatterRect[] }) {
-  const [settled, setSettled] = useState(false);
-
   return (
     <div className="relative flex min-h-[100dvh] items-center justify-center p-4">
       <AmbientAshCanvas />
-      <AsciiExplosionCanvas
-        rects={shatterRects}
-        onComplete={() => setSettled(true)}
-      />
+      <AsciiExplosionCanvas rects={shatterRects} onComplete={() => {}} />
 
       <motion.div
-        initial={{ opacity: 0, scale: 0.96, y: 8 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        transition={{ delay: 0.48, duration: 0.35, ease: 'easeOut' }}
-        className="relative z-10 w-full max-w-md rounded-xl card-surface p-7 text-center"
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.52, duration: 0.4, ease: 'easeOut' }}
+        className="relative z-10 max-w-sm text-center"
       >
-        <CornerBrackets tone="burn" size={8} hoverBright={false} />
-
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-lg border border-[#ff3b1f]/45 bg-[#ff3b1f]/12 text-[#ff3b1f]">
-          <Flame className="h-5 w-5" />
-        </div>
-
-        <p className="mt-5 font-mono text-[11px] font-semibold uppercase tracking-[0.22em] text-[#ff5a42]">
-          <ScrambleText text="// SIGNAL TERMINATED" duration={480} />
-        </p>
-
-        <h1 className="mt-2 font-mono text-base font-semibold tracking-tight text-[var(--text)] sm:text-lg">
-          ROOM DESTROYED · BYTES ZEROED
+        <XtempsMark className="mx-auto h-7 w-7 text-[var(--text)] opacity-85" />
+        <h1 className="mt-5 text-lg font-medium tracking-[-0.02em] text-[var(--text)]">
+          Room destroyed
         </h1>
-
-        <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)]">
-          Temporary directory unlinked and all live sessions terminated. Start a new room on the host when needed.
+        <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-muted)]">
+          All files and messages have been permanently deleted.
         </p>
-
-        <div className="mt-5 flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2 font-mono text-[11px] text-[var(--text-muted)]">
-          <span>STATUS: {settled ? 'WIPED' : 'PURGING'}</span>
-          <span className="tabular-nums text-[var(--text-subtle)]">
-            0x00000000 <span className="animate-pulse text-[#ff3b1f]">_</span>
-          </span>
-        </div>
       </motion.div>
     </div>
   );

@@ -2,16 +2,14 @@ import { Flame, QrCode } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { formatBytes } from '../lib/format';
 import type { Peer, RoomInfo } from '../lib/types';
-import { PeerStack } from './PeerStack';
-import { ScrambleText } from './ScrambleText';
 import { TtlRing } from './TtlRing';
+import { XtempsLogo, XtempsMark } from './XtempsLogo';
 
 const HOLD_DURATION_MS = 1100;
 
 export function TopBar({
   room,
   peers,
-  myPeerId,
   onOpenShare,
   onDestroyRoom,
 }: {
@@ -21,7 +19,6 @@ export function TopBar({
   onOpenShare: () => void;
   onDestroyRoom: () => void;
 }) {
-  const usageRatio = room.maxSize > 0 ? Math.min(1, room.usedBytes / room.maxSize) : 0;
   const [holdProgress, setHoldProgress] = useState(0);
   const rafRef = useRef<number | null>(null);
   const triggeredRef = useRef(false);
@@ -65,41 +62,30 @@ export function TopBar({
   return (
     <header
       data-shatter
-      className="sticky top-0 z-30 border-b border-[var(--border)] glass-surface"
+      className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--bg)]/80 backdrop-blur-md"
     >
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2.5 px-4 sm:px-6">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--live)] opacity-60" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-[var(--live)]" />
-          </span>
-          <span className="rounded border border-[var(--border)] bg-[var(--surface-2)] px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-widest text-[var(--text-muted)]">
-            XTFS
-          </span>
-          <span className="font-mono text-xs text-[var(--text-subtle)]">/</span>
-          <h1 className="truncate font-mono text-xs font-semibold tracking-tight text-[var(--text)] sm:text-sm">
-            <ScrambleText text={room.name} duration={360} />
+      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+        <div className="flex min-w-0 items-center gap-3">
+          <XtempsLogo className="hidden h-[14px] w-auto shrink-0 text-[var(--text)] sm:block" />
+          <XtempsMark className="h-[18px] w-[18px] shrink-0 text-[var(--text)] sm:hidden" />
+          <h1 className="truncate text-sm font-normal text-[var(--text-muted)]">
+            {room.name}
           </h1>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="hidden sm:block">
-            <PeerStack peers={peers} myPeerId={myPeerId} />
-          </div>
-
-          {room.expiresAt !== null && <TtlRing expiresAt={room.expiresAt} />}
-
-          <div
-            title={`Storage used: ${formatBytes(room.usedBytes)} of ${formatBytes(room.maxSize)}`}
-            className="hidden md:flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 font-mono text-[11px] tabular-nums text-[var(--text-muted)]"
-          >
-            <span className="h-1.5 w-10 overflow-hidden rounded-xs bg-[var(--surface-3)]">
-              <span
-                className="block h-full bg-[var(--text)] transition-all duration-300"
-                style={{ width: `${Math.max(usageRatio > 0 ? 8 : 0, usageRatio * 100)}%` }}
-              />
-            </span>
+        <div className="flex items-center gap-1 sm:gap-2">
+          <div className="hidden md:flex items-center gap-2.5 pr-2 text-xs text-[var(--text-subtle)] tabular-nums">
             <span>
+              {peers.length} {peers.length === 1 ? 'device' : 'devices'}
+            </span>
+            {room.expiresAt !== null && (
+              <>
+                <span aria-hidden="true">·</span>
+                <TtlRing expiresAt={room.expiresAt} />
+              </>
+            )}
+            <span aria-hidden="true">·</span>
+            <span title={`Storage used: ${formatBytes(room.usedBytes)} of ${formatBytes(room.maxSize)}`}>
               {formatBytes(room.usedBytes)} / {formatBytes(room.maxSize)}
             </span>
           </div>
@@ -107,10 +93,10 @@ export function TopBar({
           <button
             type="button"
             onClick={onOpenShare}
-            className="inline-flex h-11 sm:h-8 items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-2)] px-3 text-xs font-medium text-[var(--text)] transition hover:bg-[var(--surface-3)] active:scale-[0.98] cursor-pointer"
+            className="inline-flex h-11 sm:h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-[var(--text-muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--text)] active:scale-[0.98] cursor-pointer"
           >
-            <QrCode className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-            <span className="font-mono text-[11px] uppercase tracking-wider">Share</span>
+            <QrCode className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+            <span>Share</span>
           </button>
 
           <button
@@ -126,12 +112,12 @@ export function TopBar({
               }
             }}
             onKeyUp={stopHold}
-            title="Hold 1.1s to destroy room and wipe all files"
+            title="Hold to destroy room and wipe all files"
             aria-label="Hold to destroy room"
-            className={`relative inline-flex h-11 min-w-[44px] sm:min-w-0 sm:h-8 select-none items-center justify-center gap-1.5 overflow-hidden rounded-lg border px-2.5 font-mono text-[11px] font-medium uppercase tracking-wider transition cursor-pointer ${
+            className={`relative inline-flex h-11 min-w-[44px] sm:min-w-0 sm:h-8 select-none items-center justify-center gap-1.5 overflow-hidden rounded-lg px-3 text-xs font-medium transition cursor-pointer ${
               holdProgress > 0
-                ? 'border-[#ff3b1f] text-white'
-                : 'border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-muted)] hover:border-[#ff3b1f]/50 hover:text-[#ff5a42]'
+                ? 'text-white'
+                : 'text-[var(--text-subtle)] hover:bg-[#ff3b1f]/10 hover:text-[#ff5a42]'
             }`}
           >
             <span
@@ -139,9 +125,9 @@ export function TopBar({
               style={{ width: `${holdProgress * 100}%` }}
               aria-hidden="true"
             />
-            <Flame className="relative h-3.5 w-3.5" />
+            <Flame className="relative h-4 w-4 sm:h-3.5 sm:w-3.5" />
             <span className="relative hidden sm:inline">
-              {holdProgress > 0 ? 'Arming…' : 'Destroy'}
+              {holdProgress > 0 ? 'Ending…' : 'End'}
             </span>
           </button>
         </div>
