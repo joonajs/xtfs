@@ -20,15 +20,16 @@ export function PinGate({
     return (
       <div className="flex min-h-[100dvh] items-center justify-center p-4">
         <motion.div
-          initial={{ opacity: 0, y: 8 }}
+          initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
-          className="w-full max-w-sm rounded-[8px] card-surface p-8 text-center"
+          transition={{ duration: 0.18 }}
+          className="w-full max-w-sm rounded-[4px] card-surface p-8 text-center"
         >
-          <XtempsMark accentCenter className="mx-auto h-8 w-8 text-[var(--text)]" />
-          <h1 className="mt-5 text-lg font-medium tracking-tight text-[var(--text)]">
+          <XtempsMark className="mx-auto h-7 w-7 text-[var(--text)]" />
+          <h1 className="mt-5 text-base font-medium tracking-tight text-[var(--text)]">
             Private room
           </h1>
-          <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">
+          <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-muted)]">
             Scan the host&apos;s QR code or open the full invite link to join.
           </p>
         </motion.div>
@@ -81,6 +82,12 @@ export function PinGate({
   const handleKeyDown = (index: number, e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Backspace' && !digits[index] && index > 0) {
       inputRefs.current[index - 1]?.focus();
+    } else if (e.key === 'ArrowLeft' && index > 0) {
+      e.preventDefault();
+      inputRefs.current[index - 1]?.focus();
+    } else if (e.key === 'ArrowRight' && index < 5) {
+      e.preventDefault();
+      inputRefs.current[index + 1]?.focus();
     }
   };
 
@@ -103,22 +110,23 @@ export function PinGate({
   return (
     <div className="flex min-h-[100dvh] items-center justify-center p-4">
       <motion.div
-        initial={{ opacity: 0, y: 8 }}
+        initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-sm rounded-[8px] card-surface p-8 text-center"
+        transition={{ duration: 0.18 }}
+        className="w-full max-w-sm rounded-[4px] card-surface p-8 text-center"
       >
-        <XtempsMark accentCenter className="mx-auto h-8 w-8 text-[var(--text)]" />
-        <h1 className="mt-5 text-lg font-medium tracking-tight text-[var(--text)]">
+        <XtempsMark className="mx-auto h-7 w-7 text-[var(--text)]" />
+        <h1 className="mt-5 text-base font-medium tracking-tight text-[var(--text)]">
           Enter room PIN
         </h1>
-        <p className="mt-1.5 text-sm text-[var(--text-muted)]">
+        <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-muted)]">
           Type the 6-digit code shown in the host terminal.
         </p>
 
         <motion.div
           key={shakeKey}
-          animate={shakeKey > 0 ? { x: [0, -8, 8, -5, 5, 0] } : undefined}
-          transition={{ duration: 0.32 }}
+          animate={shakeKey > 0 ? { x: [0, -6, 6, -4, 4, 0] } : undefined}
+          transition={{ duration: 0.28 }}
           className="mt-6 flex justify-center gap-2"
         >
           {digits.map((digit, i) => (
@@ -129,6 +137,7 @@ export function PinGate({
               }}
               type="text"
               inputMode="numeric"
+              autoComplete="one-time-code"
               maxLength={1}
               autoFocus={i === 0}
               disabled={submitting}
@@ -137,13 +146,13 @@ export function PinGate({
               onKeyDown={(e) => handleKeyDown(i, e)}
               onPaste={handlePaste}
               aria-label={`PIN digit ${i + 1}`}
-              className="h-12 w-10 rounded-[5px] border border-[var(--border-strong)] bg-[var(--surface-2)] text-center font-mono text-lg font-medium tabular-nums text-[var(--text)] transition focus:border-[var(--accent)] focus:outline-none sm:h-13 sm:w-11"
+              className="h-12 w-10 rounded-[3px] border border-[var(--border-strong)] bg-[var(--surface-2)] text-center font-mono text-base font-medium tabular-nums text-[var(--text)] transition focus:border-[var(--accent)] focus:outline-none sm:w-11"
             />
           ))}
         </motion.div>
 
         {error && (
-          <p className="mt-4 text-xs font-medium text-[#ff6a33]">{error}</p>
+          <p className="mt-4 text-xs font-medium text-[var(--accent-text)]">{error}</p>
         )}
       </motion.div>
     </div>

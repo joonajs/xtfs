@@ -21,6 +21,13 @@ export interface RoomItem {
   text?: string;
 }
 
+export interface RevealedBurnItem {
+  id: string;
+  text: string;
+  from: ItemFrom;
+  createdAt: number;
+}
+
 export interface RoomInfo {
   name: string;
   expiresAt: number | null;
@@ -52,7 +59,7 @@ export interface UploadTask {
 export interface ToastMessage {
   id: string;
   text: string;
-  tone?: 'default' | 'burn' | 'accent';
+  tone?: 'default' | 'burn' | 'error';
 }
 
 export type ServerEvent =

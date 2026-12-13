@@ -355,11 +355,28 @@ async fn post_text(
     }
 
     let size = body.text.len() as u64;
-    let preview: String = body.text.trim().lines().next().unwrap_or("note").chars().take(48).collect();
+    let name = if body.burn {
+        "One-time note".to_string()
+    } else {
+        let preview: String = body
+            .text
+            .trim()
+            .lines()
+            .next()
+            .unwrap_or("note")
+            .chars()
+            .take(48)
+            .collect();
+        if preview.is_empty() {
+            "note".to_string()
+        } else {
+            preview
+        }
+    };
     let item = RoomItem {
         id: random_id("t_", 8),
         kind: ItemKind::Text,
-        name: if preview.is_empty() { "note".to_string() } else { preview },
+        name,
         size,
         mime: "text/plain; charset=utf-8".to_string(),
         created_at: now_ms(),
@@ -634,6 +651,9 @@ async fn burn_text_item(
     };
     if item.kind != ItemKind::Text {
         return json_error(StatusCode::BAD_REQUEST, "Not a text item");
+    }
+    if !item.burn {
+        return json_error(StatusCode::BAD_REQUEST, "Item is not burn-after-read");
     }
 
     let Some(removed) = state.finalize_burn_item(&id) else {

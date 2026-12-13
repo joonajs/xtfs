@@ -1,91 +1,143 @@
-# xtfs
+<div align="center">
+  <br />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/logo-light.svg" />
+    <img src="assets/logo-dark.svg" alt="xtfs" width="56" height="56" />
+  </picture>
 
-**One command, zero footprint.** Spin up an ephemeral LAN drop room for files, photos, snippets, and links — with a live QR-joinable web UI baked straight into a single native Rust binary.
+  <h1>xtfs</h1>
 
-When you press `Ctrl+C` (or the `--ttl` timer expires), every connected browser sees the room self-destruct and every shared byte is wiped from disk.
+  <p>
+    Temporary LAN file and clipboard drop room compiled into a single Rust binary.
+  </p>
 
-<!-- Screenshot placeholder: add web UI screenshot here -->
+  <p>
+    <a href="https://github.com/joonajs/xtfs/actions/workflows/ci.yml">
+      <img src="https://img.shields.io/github/actions/workflow/status/joonajs/xtfs/ci.yml?style=flat-square&label=ci" alt="CI status" />
+    </a>
+    <img src="https://img.shields.io/badge/status-under%20construction-ff4500?style=flat-square" alt="Status: Under Construction" />
+    <img src="https://img.shields.io/badge/rust-2021-1a1a1f?style=flat-square" alt="Rust 2021" />
+    <a href="LICENSE">
+      <img src="https://img.shields.io/badge/license-MIT-1a1a1f?style=flat-square" alt="MIT License" />
+    </a>
+  </p>
+</div>
 
-## Quick Start
+> [!WARNING]
+> **Under active construction. Testing only.**
+>
+> `xtfs` is still early in development. APIs, CLI flags, and UI behavior are changing regularly, and the codebase has not undergone a security audit. Do not use it for sensitive data, production workflows, or anything you cannot afford to lose.
 
-### Run from source
+---
+
+## Overview
+
+`xtfs` starts an ephemeral local HTTP + WebSocket server on your machine, prints a LAN URL and terminal QR code, and serves an embedded web UI for dropping files, images, code snippets, links, and notes between devices on the same network.
+
+When you stop the process (`Ctrl+C`), hit the `--ttl` timer, or destroy the room from the UI, all connected browsers are notified over WebSocket and the temporary storage directory is deleted from disk.
+
+### Current capabilities
+
+- **Single binary**: The React + Vite frontend is compiled and embedded directly into the Rust executable via `rust-embed`.
+- **Live sync**: Connected devices receive uploads, text snippets, deletions, and peer presence over WebSockets.
+- **Burn-after-read**: Mark files or text notes as one-time so they are removed immediately after the first download or reveal.
+- **Direct CLI uploads**: Stream files straight into a running room with `curl`.
+- **Range requests & previews**: Inline previews for safe image, audio, and video types with HTTP `Range` support.
+- **Automatic cleanup**: Files are written to an isolated `xtfs-*` folder inside the OS temp directory using random IDs. Stale temp directories from crashed runs are swept on the next startup.
+
+## Building from source
+
+Requires Node.js (for building the embedded web assets) and a Rust toolchain.
 
 ```bash
 # 1. Build the embedded web UI
-npm --prefix web install
+npm --prefix web ci
 npm --prefix web run build
 
-# 2. Build & run the Rust server
+# 2. Build and run the Rust binary
 cargo run --release
 ```
 
-Or install locally into your Cargo bin directory:
+To install `xtfs` into your Cargo bin directory:
 
 ```bash
 cargo install --path .
 xtfs
 ```
 
-`xtfs` picks a random room name (e.g. `velvet-otter`), detects your LAN IP, prints a compact terminal QR code + invite URL, and opens an empty temporary workspace. Scan the QR code on your phone or open the link in any browser on the same Wi-Fi.
+On startup, `xtfs` picks a random room name (e.g. `cobalt-seal`), detects your LAN IPv4 address, generates a room key, and prints a scannable QR code in the terminal.
 
-## CLI Flags
+## CLI options
 
 | Flag | Default | Description |
-| --- | --- | --- |
-| `-p, --port <PORT>` | `9501` | Port to listen on (`0` for random; busy ports try `+1..+20`) |
-| `--host <HOST>` | `0.0.0.0` | Interface address to bind |
-| `--ttl <DURATION>` | none | Auto-destroy room after duration (`90s`, `30m`, `2h`) |
+| :--- | :--- | :--- |
+| `-p, --port <PORT>` | `9501` | Port to bind (`0` for OS-assigned; busy ports probe `+1..+20`) |
+| `--host <HOST>` | `0.0.0.0` | Interface address to listen on |
+| `--ttl <DURATION>` | none | Auto-destroy room after duration (`90s`, `30m`, `2h`, `1d`) |
 | `--max-size <SIZE>` | `4GB` | Total room storage quota (`500MB`, `4GB`) |
-| `--pin [PIN]` | off | Enable 6-digit PIN login (`--pin` auto-generates, `--pin 123456` sets custom) |
-| `--no-key` | off | Disable room key authentication (for trusted LANs / dev) |
-| `--open` | off | Open the room URL in your default browser on startup |
+| `--pin [PIN]` | off | Enable 6-digit PIN login (`--pin` generates one, `--pin 123456` sets a fixed code) |
+| `--no-key` | off | Disable room key authentication (local dev / trusted LAN only) |
+| `--open` | off | Open the local room URL in your default browser on startup |
 | `--name <NAME>` | random | Override the generated room name |
-| `-h, --help` | — | Print help |
-| `-V, --version` | — | Print version |
+| `-h, --help` | | Show help output |
+| `-V, --version` | | Print version |
 
-## Usage with `curl`
+## Uploading with `curl`
 
-Upload a file straight from any terminal (grab the Bearer key printed in the `xtfs` banner):
-
-```bash
-curl -T notes.txt -H "Authorization: Bearer <KEY>" http://192.168.1.42:9501/api/files/notes.txt
-```
-
-Mark an upload as **burn-after-read** (`?burn=1`):
+Grab the Bearer token printed in the startup banner and stream any file directly to `/api/files/<filename>`:
 
 ```bash
-curl -T secret.zip -H "Authorization: Bearer <KEY>" "http://192.168.1.42:9501/api/files/secret.zip?burn=1"
+curl -T notes.txt \
+  -H "Authorization: Bearer <KEY>" \
+  http://192.168.1.42:9501/api/files/notes.txt
 ```
 
-If `--no-key` is enabled, omit the `Authorization` header.
+Upload a one-time (burn-after-read) file by appending `?burn=1`:
 
-## Security & Ephemerality
+```bash
+curl -T secret.zip \
+  -H "Authorization: Bearer <KEY>" \
+  "http://192.168.1.42:9501/api/files/secret.zip?burn=1"
+```
 
-- **Random room key:** Every room generates a 16-byte URL-safe key included in the QR code and invite URL. Visiting `/?k=...` exchanges the query key for an `HttpOnly`, `SameSite=Lax` cookie and redirects to `/` so the secret key doesn't linger in browser history.
-- **Optional 6-digit PIN:** `--pin` enables PIN entry in the web UI with per-IP rate limiting (5 failed attempts/minute → `429`).
-- **Safe storage & serving:** Uploaded files are streamed directly to an isolated `xtfs-*` directory in your OS temp folder using random IDs—user filenames are never used as filesystem paths. Dangerous active types (`.html`, `.svg`, `.js`, etc.) are always forced to `Content-Disposition: attachment` with `X-Content-Type-Options: nosniff`, and HTML responses enforce a strict Content Security Policy.
-- **Clean teardown:** `Ctrl+C` or `--ttl` broadcasts `room:closed` over WebSockets, closes the server, and deletes the temporary directory. Stale crashed `xtfs-*` temp directories are swept automatically on the next startup.
+If the server was started with `--no-key`, omit the `Authorization` header.
+
+## Security & limitations
+
+What is implemented today:
+
+- **Room key & cookie exchange**: Every room generates a 16-byte URL-safe key included in the invite URL and QR code. Opening `/?k=<KEY>` exchanges the key for an `HttpOnly; SameSite=Lax` cookie and redirects to `/` so the key is not left in browser history.
+- **PIN rate limiting**: When `--pin` is enabled, failed attempts are rate-limited per IP (5 failures per minute returns `429`).
+- **Path isolation & safe headers**: User filenames are sanitized and never used as disk paths. Active content types (`.html`, `.svg`, `.js`, etc.) are forced to `Content-Disposition: attachment` with `X-Content-Type-Options: nosniff`, and HTML pages send a strict Content Security Policy.
+- **Burn text redaction**: One-time text notes are redacted in state snapshots and WebSocket broadcasts until explicitly revealed once via `POST /api/items/:id/burn`.
+
+Known limitations:
+
+- **Plain HTTP**: Traffic on the LAN is unencrypted HTTP. Do not run `xtfs` on untrusted or public networks.
+- **In-memory metadata**: Room state lives in memory only and is intentionally lost when the process exits.
 
 ## Development
 
-Build the web assets once so `rust-embed` compiles, then run the Rust backend and Vite dev server in two terminals:
+Build the web UI once so `rust-embed` has `web/dist` available, then run the backend and Vite dev server in parallel:
 
 ```bash
 # Terminal 1: Rust API + WebSocket server
 cargo run -- --port 9501 --no-key
 
-# Terminal 2: Vite HMR UI (proxies /api and /ws to :9501)
+# Terminal 2: Vite dev server (proxies /api and /ws to :9501)
 npm --prefix web run dev
 ```
 
-Run checks and tests:
+Run checks locally before opening a PR:
 
 ```bash
 npm --prefix web run typecheck
 npm --prefix web run build
+cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+[MIT](LICENSE)

@@ -118,6 +118,7 @@ export function uploadFileWithProgress(
   const xhr = new XMLHttpRequest();
   let lastTime = performance.now();
   let lastLoaded = 0;
+  let lastSpeed = 0;
 
   const promise = new Promise<RoomItem>((resolve, reject) => {
     const name = encodeURIComponent(file.name || 'file');
@@ -135,13 +136,12 @@ export function uploadFileWithProgress(
       if (!event.lengthComputable || event.total <= 0) return;
       const now = performance.now();
       const dt = (now - lastTime) / 1000;
-      let speed = 0;
       if (dt >= 0.15) {
-        speed = (event.loaded - lastLoaded) / dt;
+        lastSpeed = (event.loaded - lastLoaded) / dt;
         lastTime = now;
         lastLoaded = event.loaded;
       }
-      onProgress(Math.min(1, event.loaded / event.total), speed);
+      onProgress(Math.min(1, event.loaded / event.total), lastSpeed);
     };
 
     xhr.onload = () => {

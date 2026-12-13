@@ -1,6 +1,6 @@
-import { Fragment, useState } from 'react';
-import { ArrowUpRight, Check, ChevronDown, ChevronUp, Copy, Eye } from 'lucide-react';
-import { classifyText } from '../../lib/format';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { ArrowUpRight, Check, ChevronDown, ChevronUp, Copy, Eye, Link2 } from 'lucide-react';
+import { classifyText, formatBytes } from '../../lib/format';
 import type { RoomItem } from '../../lib/types';
 import { BurnBadge } from '../BurnBadge';
 import { CardMeta } from './CardMeta';
@@ -27,30 +27,32 @@ function BreakableUrl({ href }: { href: string }) {
 export function TextCard({
   item,
   nowMs,
-  revealedText,
   onCopy,
   onDelete,
   onRevealBurnText,
 }: {
   item: RoomItem;
   nowMs: number;
-  revealedText?: string;
   onCopy: (text: string, label?: string) => void;
   onDelete: (id: string) => void;
-  onRevealBurnText: (id: string) => Promise<string | null>;
+  onRevealBurnText: (item: RoomItem) => Promise<string | null>;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
   const [revealing, setRevealing] = useState(false);
+  const timerRef = useRef<number | null>(null);
 
-  if (item.burn && revealedText === undefined) {
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  if (item.burn) {
     const handleReveal = async () => {
       if (revealing) return;
       setRevealing(true);
-      const val = await onRevealBurnText(item.id);
-      if (val) {
-        onCopy(val, 'Revealed & copied');
-      }
+      await onRevealBurnText(item);
       setRevealing(false);
     };
 
@@ -59,20 +61,20 @@ export function TextCard({
         <div className="mb-3">
           <BurnBadge label="One-time note" />
         </div>
-        <div className="rounded-[4px] border border-dashed border-[var(--accent)]/40 bg-[var(--surface-2)]/70 p-4">
-          <div className="space-y-2 opacity-60" aria-hidden="true">
-            <div className="h-2.5 w-4/5 rounded-[2px] bg-[var(--surface-3)]" />
-            <div className="h-2.5 w-3/5 rounded-[2px] bg-[var(--surface-3)]" />
+        <div className="rounded-[3px] border border-dashed border-[var(--accent-border)] bg-[var(--surface-2)]/70 p-3.5">
+          <div className="space-y-2 opacity-50" aria-hidden="true">
+            <div className="h-2 w-4/5 rounded-[1px] bg-[var(--surface-3)]" />
+            <div className="h-2 w-3/5 rounded-[1px] bg-[var(--surface-3)]" />
           </div>
-          <div className="mt-4 flex items-center justify-between gap-2">
-            <span className="text-xs tabular-nums text-[var(--text-muted)]">
-              {item.size} bytes hidden
+          <div className="mt-3.5 flex items-center justify-between gap-2">
+            <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+              {formatBytes(item.size)} hidden
             </span>
             <button
               type="button"
               disabled={revealing}
               onClick={() => void handleReveal()}
-              className="inline-flex h-11 sm:h-8 items-center gap-1.5 rounded-[4px] btn-accent px-3.5 text-xs font-medium transition active:scale-[0.98] cursor-pointer"
+              className="inline-flex h-8 items-center gap-1.5 rounded-[3px] btn-accent px-3 text-xs font-medium transition active:scale-[0.98] cursor-pointer disabled:opacity-60"
             >
               <Eye className="h-3.5 w-3.5" />
               <span>{revealing ? 'Revealing…' : 'Reveal once'}</span>
@@ -84,13 +86,14 @@ export function TextCard({
     );
   }
 
-  const bodyText = revealedText ?? item.text ?? '';
+  const bodyText = item.text ?? '';
   const classification = classifyText(bodyText);
 
-  const triggerCopy = () => {
-    onCopy(bodyText, 'Copied');
+  const triggerCopy = (val: string) => {
+    onCopy(val, 'Copied');
     setCopied(true);
-    window.setTimeout(() => setCopied(false), 1600);
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => setCopied(false), 1600);
   };
 
   if (classification.kind === 'url') {
@@ -98,9 +101,12 @@ export function TextCard({
       <CardShell itemId={item.id}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-[var(--text)]">
-              {classification.displayHost}
-            </p>
+            <div className="flex items-center gap-1.5">
+              <Link2 className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+              <p className="truncate text-sm font-medium text-[var(--text)]">
+                {classification.displayHost}
+              </p>
+            </div>
             <p className="mt-1 line-clamp-2 break-words font-mono text-xs leading-relaxed text-[var(--text-muted)]">
               <BreakableUrl href={classification.url.href} />
             </p>
@@ -110,7 +116,8 @@ export function TextCard({
             href={classification.url.href}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-11 sm:h-8 shrink-0 items-center gap-1 rounded-[4px] btn-accent px-3 text-xs font-medium transition active:scale-[0.98]"
+            draggable={false}
+            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-[3px] btn-accent px-3 text-xs font-medium transition active:scale-[0.98]"
           >
             <span>Open</span>
             <ArrowUpRight className="h-3.5 w-3.5" />
@@ -129,28 +136,34 @@ export function TextCard({
   }
 
   if (classification.kind === 'code') {
-    const lines = bodyText.split(/\r?\n/);
-    const isLong = lines.length > 9 || bodyText.length > 420;
+    const codeText = classification.code;
+    const lines = codeText.split(/\r?\n/);
+    const isLong = lines.length > 9 || codeText.length > 420;
 
     return (
       <CardShell itemId={item.id}>
-        <div className="relative">
-          <button
-            type="button"
-            onClick={triggerCopy}
-            className="absolute right-2 top-2 z-10 inline-flex h-11 sm:h-7 items-center gap-1.5 rounded-[4px] border border-[var(--border-strong)] bg-[var(--surface-1)]/95 px-3 sm:px-2 text-xs font-medium text-[var(--text-muted)] backdrop-blur-sm transition hover:border-[var(--accent)]/60 hover:text-[var(--text)] cursor-pointer"
-          >
-            {copied ? (
-              <Check className="h-3 w-3 text-[var(--live)]" />
-            ) : (
-              <Copy className="h-3 w-3" />
-            )}
-            <span>{copied ? 'Copied' : 'Copy'}</span>
-          </button>
+        <div className="overflow-hidden rounded-[3px] border border-[var(--border)] bg-[var(--surface-2)]">
+          <div className="flex items-center justify-between border-b border-[var(--border)] px-3 py-1.5">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-subtle)]">
+              {classification.language ?? `${lines.length} ${lines.length === 1 ? 'line' : 'lines'}`}
+            </span>
+            <button
+              type="button"
+              onClick={() => triggerCopy(codeText)}
+              className="inline-flex h-6 items-center gap-1 rounded-[2px] border border-transparent px-1.5 text-[11px] font-medium text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:bg-[var(--surface-3)] hover:text-[var(--text)] cursor-pointer"
+            >
+              {copied ? (
+                <Check className="h-3 w-3 text-[var(--live)]" />
+              ) : (
+                <Copy className="h-3 w-3" />
+              )}
+              <span>{copied ? 'Copied' : 'Copy'}</span>
+            </button>
+          </div>
 
           <div
-            className={`code-scroll overflow-x-auto rounded-[4px] border border-[var(--border)] bg-[var(--surface-2)]/85 p-3 pr-20 font-mono text-xs leading-relaxed text-[var(--text)] ${
-              !expanded && isLong ? 'max-h-48 overflow-y-hidden' : 'max-h-[420px] overflow-y-auto'
+            className={`code-scroll overflow-x-auto p-3 font-mono text-xs leading-relaxed text-[var(--text)] ${
+              !expanded && isLong ? 'max-h-48 overflow-y-hidden' : 'max-h-[400px] overflow-y-auto'
             }`}
           >
             <div className="flex min-w-max gap-3">
@@ -163,7 +176,7 @@ export function TextCard({
                 ))}
               </div>
               <pre className="m-0 flex-1">
-                <code>{bodyText}</code>
+                <code>{codeText}</code>
               </pre>
             </div>
           </div>
@@ -173,7 +186,7 @@ export function TextCard({
           <button
             type="button"
             onClick={() => setExpanded((e) => !e)}
-            className="mt-2 inline-flex items-center gap-1 text-xs text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
+            className="mt-2 inline-flex items-center gap-1 text-xs text-[var(--text-muted)] transition hover:text-[var(--text)] cursor-pointer"
           >
             {expanded ? (
               <>
@@ -194,11 +207,37 @@ export function TextCard({
     );
   }
 
+  const noteLines = bodyText.split(/\r?\n/);
+  const isLongNote = noteLines.length > 8 || bodyText.length > 420;
+
   return (
     <CardShell itemId={item.id}>
-      <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-[var(--text)]">
+      <p
+        className={`whitespace-pre-wrap break-words text-sm leading-relaxed text-[var(--text)] ${
+          !expanded && isLongNote ? 'line-clamp-8' : ''
+        }`}
+      >
         {bodyText}
       </p>
+      {isLongNote && (
+        <button
+          type="button"
+          onClick={() => setExpanded((e) => !e)}
+          className="mt-2 inline-flex items-center gap-1 text-xs text-[var(--text-muted)] transition hover:text-[var(--text)] cursor-pointer"
+        >
+          {expanded ? (
+            <>
+              <ChevronUp className="h-3.5 w-3.5" />
+              <span>Show less</span>
+            </>
+          ) : (
+            <>
+              <ChevronDown className="h-3.5 w-3.5" />
+              <span>Show more</span>
+            </>
+          )}
+        </button>
+      )}
       <CardMeta
         item={item}
         nowMs={nowMs}

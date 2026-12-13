@@ -1,5 +1,5 @@
 export function formatBytes(bytes: number): string {
-  if (bytes <= 0) return '0 B';
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
   const i = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
   const value = bytes / Math.pow(1024, i);
@@ -15,15 +15,15 @@ export function formatSpeed(bps: number): string {
 export function formatRelativeTime(createdAtMs: number, nowMs: number): string {
   const diffSec = Math.max(0, Math.floor((nowMs - createdAtMs) / 1000));
   if (diffSec < 10) return 'just now';
-  if (diffSec < 60) return `${diffSec}s`;
+  if (diffSec < 60) return `${diffSec}s ago`;
   const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin}m`;
+  if (diffMin < 60) return `${diffMin}m ago`;
   const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return `${diffHr}h`;
-  return `${Math.floor(diffHr / 24)}d`;
+  if (diffHr < 24) return `${diffHr}h ago`;
+  return `${Math.floor(diffHr / 24)}d ago`;
 }
 
-export function middleEllipsis(text: string, maxLen = 30): string {
+export function middleEllipsis(text: string, maxLen = 32): string {
   if (text.length <= maxLen) return text;
   const dot = text.lastIndexOf('.');
   const ext = dot > 0 && text.length - dot <= 8 ? text.slice(dot) : '';
@@ -40,11 +40,16 @@ export function middleEllipsis(text: string, maxLen = 30): string {
 
 export type TextClassification =
   | { kind: 'url'; url: URL; displayHost: string }
-  | { kind: 'code' }
+  | { kind: 'code'; code: string; language?: string }
   | { kind: 'note' };
 
-const CODE_SIGNAL_RE =
-  /(\b(const|let|var|function|return|import|export|async|await|fn|pub|struct|impl|def|class|interface|type|SELECT|FROM|WHERE)\b|[{};]|=>|::|\t|^ {2,}\S)/m;
+const FENCED_CODE_RE = /^```([a-zA-Z0-9_+-]*)\r?\n([\s\S]*?)\r?\n?```$/;
+
+const STRONG_CODE_LINE_RE =
+  /^\s*(?:const|let|var|function|async\s+function|export\s+(?:default\s+)?(?:const|function|class|interface|type)|import\s+.+\s+from\s+|fn\s+\w+|pub\s+(?:fn|struct|enum|mod)|struct\s+\w+|impl\s+|def\s+\w+\s*\(|class\s+\w+|interface\s+\w+|type\s+\w+\s*=|SELECT\s+.+\s+FROM\s+|CREATE\s+TABLE|#!\/)/m;
+
+const CODE_SYNTAX_RE = /(?:=>|::|!==|===|&&|\|\||->|\{\s*$|\}\s*$|;\s*$)/m;
+const JSON_BLOCK_RE = /^\s*[\[{][\s\S]*[\]}]\s*$/;
 
 export function classifyText(raw: string): TextClassification {
   const trimmed = raw.trim();
@@ -64,40 +69,42 @@ export function classifyText(raw: string): TextClassification {
     }
   }
 
-  const lines = trimmed.split(/\r?\n/);
-  if (lines.length >= 2 && CODE_SIGNAL_RE.test(trimmed)) {
-    return { kind: 'code' };
+  const fenceMatch = trimmed.match(FENCED_CODE_RE);
+  if (fenceMatch) {
+    return {
+      kind: 'code',
+      language: fenceMatch[1] || undefined,
+      code: fenceMatch[2] ?? '',
+    };
   }
 
-  if (trimmed.startsWith('```') && trimmed.endsWith('```')) {
-    return { kind: 'code' };
+  const lines = trimmed.split(/\r?\n/);
+  if (lines.length >= 2) {
+    if (JSON_BLOCK_RE.test(trimmed)) {
+      try {
+        JSON.parse(trimmed);
+        return { kind: 'code', code: trimmed, language: 'json' };
+      } catch {
+        // not valid JSON
+      }
+    }
+
+    const hasStrongDecl = STRONG_CODE_LINE_RE.test(trimmed);
+    const hasSyntax = CODE_SYNTAX_RE.test(trimmed);
+    const indentedLines = lines.filter((l) => /^(?:\t| {2,})\S/.test(l)).length;
+
+    if (hasStrongDecl || (hasSyntax && indentedLines >= 1)) {
+      return { kind: 'code', code: trimmed };
+    }
   }
 
   return { kind: 'note' };
 }
 
-const EXT_PALETTES = [
-  { bg: 'rgba(124, 92, 255, 0.16)', fg: '#A894FF', border: 'rgba(124, 92, 255, 0.30)' },
-  { bg: 'rgba(91, 140, 255, 0.16)', fg: '#8BB0FF', border: 'rgba(91, 140, 255, 0.30)' },
-  { bg: 'rgba(43, 213, 118, 0.14)', fg: '#5CE497', border: 'rgba(43, 213, 118, 0.28)' },
-  { bg: 'rgba(245, 165, 36, 0.15)', fg: '#F7C266', border: 'rgba(245, 165, 36, 0.28)' },
-  { bg: 'rgba(243, 18, 96, 0.15)', fg: '#FF709D', border: 'rgba(243, 18, 96, 0.28)' },
-  { bg: 'rgba(6, 182, 212, 0.15)', fg: '#5ADAF0', border: 'rgba(6, 182, 212, 0.28)' },
-];
-
-export function getExtensionBadge(filename: string): {
-  ext: string;
-  palette: { bg: string; fg: string; border: string };
-} {
+export function getExtensionLabel(filename: string): string {
   const dot = filename.lastIndexOf('.');
-  const ext =
-    dot > 0 && dot < filename.length - 1
-      ? filename.slice(dot + 1, dot + 6).toUpperCase()
-      : 'FILE';
-  let hash = 0;
-  for (let i = 0; i < ext.length; i++) {
-    hash = (hash * 31 + ext.charCodeAt(i)) | 0;
+  if (dot > 0 && dot < filename.length - 1) {
+    return filename.slice(dot + 1, dot + 6).toUpperCase();
   }
-  const palette = EXT_PALETTES[Math.abs(hash) % EXT_PALETTES.length]!;
-  return { ext, palette };
+  return 'FILE';
 }

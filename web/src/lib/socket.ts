@@ -4,13 +4,18 @@ import type { ServerEvent } from './types';
 export interface SocketHandlers {
   onEvent: (event: ServerEvent) => void;
   onPermanentDisconnect: () => void;
-  onConnected?: () => void;
+  onConnected?: (isReconnect: boolean) => void;
+  onDisconnected?: () => void;
 }
+
+const MAX_RETRIES = 6;
+const RETRY_DELAYS_MS = [600, 1200, 2400, 4000, 5000, 5000];
 
 export class RoomSocket {
   private ws: WebSocket | null = null;
   private disposed = false;
   private attempts = 0;
+  private hasConnectedOnce = false;
   private retryTimer: number | null = null;
   private closedByRoom = false;
 
@@ -18,8 +23,28 @@ export class RoomSocket {
     private readonly identity: DeviceIdentity,
     private readonly handlers: SocketHandlers,
   ) {
+    window.addEventListener('online', this.handleWake);
+    document.addEventListener('visibilitychange', this.handleVisibility);
     this.connect();
   }
+
+  private handleWake = () => {
+    if (this.disposed || this.closedByRoom) return;
+    if (!this.ws || this.ws.readyState === WebSocket.CLOSED) {
+      if (this.retryTimer !== null) {
+        window.clearTimeout(this.retryTimer);
+        this.retryTimer = null;
+      }
+      this.attempts = 0;
+      this.connect();
+    }
+  };
+
+  private handleVisibility = () => {
+    if (document.visibilityState === 'visible') {
+      this.handleWake();
+    }
+  };
 
   private connect(): void {
     if (this.disposed || this.closedByRoom) return;
@@ -30,6 +55,12 @@ export class RoomSocket {
     this.ws = ws;
 
     ws.onopen = () => {
+      if (this.disposed) {
+        ws.close();
+        return;
+      }
+      const isReconnect = this.hasConnectedOnce;
+      this.hasConnectedOnce = true;
       this.attempts = 0;
       ws.send(
         JSON.stringify({
@@ -38,7 +69,7 @@ export class RoomSocket {
           device: this.identity.device,
         }),
       );
-      this.handlers.onConnected?.();
+      this.handlers.onConnected?.(isReconnect);
     };
 
     ws.onmessage = (msg) => {
@@ -54,27 +85,39 @@ export class RoomSocket {
     };
 
     ws.onclose = () => {
-      this.ws = null;
+      if (this.ws === ws) {
+        this.ws = null;
+      }
       if (this.disposed || this.closedByRoom) return;
 
-      if (this.attempts >= 3) {
+      this.handlers.onDisconnected?.();
+
+      if (this.attempts >= MAX_RETRIES) {
         this.handlers.onPermanentDisconnect();
         return;
       }
 
-      const delay = 600 * Math.pow(2, this.attempts);
+      const delay = RETRY_DELAYS_MS[this.attempts] ?? 5000;
       this.attempts += 1;
-      this.retryTimer = window.setTimeout(() => this.connect(), delay);
+      this.retryTimer = window.setTimeout(() => {
+        this.retryTimer = null;
+        this.connect();
+      }, delay);
     };
   }
 
   dispose(): void {
     this.disposed = true;
+    window.removeEventListener('online', this.handleWake);
+    document.removeEventListener('visibilitychange', this.handleVisibility);
     if (this.retryTimer !== null) {
       window.clearTimeout(this.retryTimer);
       this.retryTimer = null;
     }
     if (this.ws) {
+      this.ws.onclose = null;
+      this.ws.onmessage = null;
+      this.ws.onopen = null;
       this.ws.close();
       this.ws = null;
     }

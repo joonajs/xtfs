@@ -19,24 +19,30 @@ function AmbientAshCanvas() {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    canvas.width = Math.floor(w * dpr);
-    canvas.height = Math.floor(h * dpr);
-    canvas.style.width = `${w}px`;
-    canvas.style.height = `${h}px`;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    let w = window.innerWidth;
+    let h = window.innerHeight;
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      canvas.style.width = `${w}px`;
+      canvas.style.height = `${h}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
+    window.addEventListener('resize', resize);
 
     const glyphs = ['0', '1', '·', '░'];
-    const motes = Array.from({ length: 44 }, () => ({
+    const motes = Array.from({ length: 40 }, () => ({
       x: Math.random() * w,
       y: Math.random() * h,
-      vy: -(0.18 + Math.random() * 0.42),
+      vy: -(0.18 + Math.random() * 0.4),
       vx: (Math.random() - 0.5) * 0.16,
-      alpha: 0.08 + Math.random() * 0.18,
+      alpha: 0.08 + Math.random() * 0.16,
       ch: glyphs[Math.floor(Math.random() * glyphs.length)]!,
-      orange: Math.random() < 0.32,
+      orange: Math.random() < 0.3,
     }));
 
     let rafId = 0;
@@ -59,7 +65,10 @@ function AmbientAshCanvas() {
     };
 
     rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+    return () => {
+      window.removeEventListener('resize', resize);
+      window.cancelAnimationFrame(rafId);
+    };
   }, []);
 
   return (
@@ -80,15 +89,15 @@ export function RoomClosed({ shatterRects }: { shatterRects: ShatterRect[] }) {
       <motion.div
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.78, duration: 0.42, ease: 'easeOut' }}
+        transition={{ delay: 0.72, duration: 0.4, ease: 'easeOut' }}
         className="relative z-10 max-w-sm text-center"
       >
-        <XtempsMark accentCenter className="mx-auto h-9 w-9 text-[var(--text)]" />
-        <h1 className="mt-5 text-lg font-medium tracking-[-0.02em] text-[var(--text)]">
+        <XtempsMark className="mx-auto h-8 w-8 text-[var(--text)]" />
+        <h1 className="mt-5 text-base font-medium tracking-[-0.02em] text-[var(--text)]">
           Room destroyed
         </h1>
         <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-muted)]">
-          All files and messages have been permanently deleted.
+          All files and messages have been permanently wiped from disk.
         </p>
       </motion.div>
     </div>

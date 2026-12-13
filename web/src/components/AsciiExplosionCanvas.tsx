@@ -35,6 +35,14 @@ const DECAY_GLYPHS = ['█', '▓', '▒', '░', '0', '1', '×', '+', '▪', '�
 const BIT_GLYPHS = ['0', '1', '█', '▓', '▒', '░', '×', '+', '#', '%', '/', '\\', 'X', 'Δ'];
 const SHOCK_GLYPHS = ['█', '▓', '▒', '░', '#', '*', '×', '0', '1'];
 
+function isLightTheme(): boolean {
+  if (typeof document === 'undefined') return false;
+  const attr = document.documentElement.dataset.theme;
+  if (attr === 'light') return true;
+  if (attr === 'dark') return false;
+  return window.matchMedia('(prefers-color-scheme: light)').matches;
+}
+
 function makeTearText(len: number): string {
   const chars = '01█▓▒░×+#/';
   let out = '';
@@ -48,20 +56,20 @@ function spawnExplosionParticles(rects: ShatterRect[], w: number, h: number): Bi
   const cx = w / 2;
   const cy = h / 2;
   const particles: BitParticle[] = [];
-  const rectBudget = 640;
+  const rectBudget = 600;
 
   if (rects.length > 0) {
-    const perRect = Math.max(32, Math.floor(rectBudget / rects.length));
+    const perRect = Math.max(30, Math.floor(rectBudget / rects.length));
     for (const r of rects) {
       if (r.width <= 0 || r.height <= 0) continue;
-      for (let i = 0; i < perRect && particles.length < 700; i++) {
+      for (let i = 0; i < perRect && particles.length < 660; i++) {
         const px = r.left + Math.random() * r.width;
         const py = r.top + Math.random() * r.height;
         const dx = px - cx;
         const dy = py - cy;
         const dist = Math.max(20, Math.hypot(dx, dy));
         const hero = Math.random() < 0.18;
-        const blast = (hero ? 8 : 4.5) + Math.random() * 14.5;
+        const blast = (hero ? 8 : 4.5) + Math.random() * 14;
         const angle = Math.atan2(dy, dx) + (Math.random() - 0.5) * 0.72;
 
         particles.push({
@@ -74,22 +82,21 @@ function spawnExplosionParticles(rects: ShatterRect[], w: number, h: number): Bi
           vx: Math.cos(angle) * blast + (dx / dist) * 3.2,
           vy: Math.sin(angle) * blast - 1.4 + (Math.random() - 0.5) * 3.5,
           life: 0,
-          maxLife: (hero ? 85 : 68) + Math.random() * 62,
+          maxLife: (hero ? 82 : 65) + Math.random() * 58,
           glyphIdx: Math.floor(Math.random() * BIT_GLYPHS.length),
-          size: hero ? 16 + Math.floor(Math.random() * 8) : 10 + Math.floor(Math.random() * 6),
-          hot: Math.random() < 0.52,
+          size: hero ? 16 + Math.floor(Math.random() * 7) : 10 + Math.floor(Math.random() * 6),
+          hot: Math.random() < 0.5,
           hero,
         });
       }
     }
   }
 
-  // Dense core burst so explosion always fills screen dramatically
-  while (particles.length < 950) {
+  while (particles.length < 880) {
     const angle = Math.random() * Math.PI * 2;
     const radius = Math.random() * 54;
     const hero = Math.random() < 0.2;
-    const speed = (hero ? 9 : 3.5) + Math.random() * 18;
+    const speed = (hero ? 9 : 3.5) + Math.random() * 17;
     const px = cx + Math.cos(angle) * radius;
     const py = cy + Math.sin(angle) * radius;
     particles.push({
@@ -102,10 +109,10 @@ function spawnExplosionParticles(rects: ShatterRect[], w: number, h: number): Bi
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed,
       life: 0,
-      maxLife: (hero ? 88 : 65) + Math.random() * 65,
+      maxLife: (hero ? 84 : 62) + Math.random() * 60,
       glyphIdx: Math.floor(Math.random() * BIT_GLYPHS.length),
-      size: hero ? 16 + Math.floor(Math.random() * 9) : 10 + Math.floor(Math.random() * 6),
-      hot: Math.random() < 0.58,
+      size: hero ? 16 + Math.floor(Math.random() * 8) : 10 + Math.floor(Math.random() * 6),
+      hot: Math.random() < 0.55,
       hero,
     });
   }
@@ -130,12 +137,12 @@ function spawnTearRibbons(rects: ShatterRect[]): TearRibbon[] {
   return ribbons;
 }
 
-function particleColor(ratio: number, alpha: number, hot: boolean): string {
+function particleColor(ratio: number, alpha: number, hot: boolean, isLight: boolean): string {
   if (ratio < 0.18 && hot) {
-    return `rgba(255, 255, 255, ${alpha})`;
+    return isLight ? `rgba(15, 15, 18, ${alpha})` : `rgba(255, 255, 255, ${alpha})`;
   }
   if (ratio < 0.62) {
-    return `rgba(255, 69, 0, ${alpha})`;
+    return isLight ? `rgba(224, 60, 0, ${alpha})` : `rgba(255, 69, 0, ${alpha})`;
   }
   if (ratio < 0.82) {
     return `rgba(196, 37, 0, ${alpha * 0.9})`;
@@ -180,6 +187,7 @@ export function AsciiExplosionCanvas({
     canvas.style.width = `${w}px`;
     canvas.style.height = `${h}px`;
 
+    const isLight = isLightTheme();
     const particles = spawnExplosionParticles(rects, w, h);
     const ribbons = spawnTearRibbons(rects);
     let start: number | null = null;
@@ -196,21 +204,19 @@ export function AsciiExplosionCanvas({
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
 
-      // 0-260ms: Damped screen micro-shake
       if (elapsed < 260) {
-        const shakeMag = (1 - elapsed / 260) * 7;
+        const shakeMag = (1 - elapsed / 260) * 6;
         const sx = (Math.random() - 0.5) * shakeMag * 2;
         const sy = (Math.random() - 0.5) * shakeMag * 2;
         ctx.translate(sx, sy);
       }
 
-      // 0-300ms: Radial ignition bloom flash
       if (elapsed < 300) {
         const ft = 1 - elapsed / 300;
         const flashR = Math.max(10, (0.25 + (elapsed / 300) * 0.9) * maxDiag * 0.5);
         const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, flashR);
-        grad.addColorStop(0, `rgba(255, 255, 255, ${ft * 0.55})`);
-        grad.addColorStop(0.28, `rgba(255, 69, 0, ${ft * 0.36})`);
+        grad.addColorStop(0, isLight ? `rgba(224, 60, 0, ${ft * 0.35})` : `rgba(255, 255, 255, ${ft * 0.45})`);
+        grad.addColorStop(0.28, `rgba(255, 69, 0, ${ft * 0.32})`);
         grad.addColorStop(1, 'rgba(255, 69, 0, 0)');
         ctx.fillStyle = grad;
         ctx.fillRect(-20, -20, w + 40, h + 40);
@@ -219,18 +225,16 @@ export function AsciiExplosionCanvas({
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'center';
 
-      // 0-240ms: Horizontal ASCII data-tear ribbons from DOM rects
       if (elapsed < 240) {
         const rt = 1 - elapsed / 240;
         ctx.font = '700 13px "JetBrains Mono Variable", ui-monospace, monospace';
-        ctx.fillStyle = `rgba(255, 255, 255, ${rt * 0.85})`;
+        ctx.fillStyle = isLight ? `rgba(15, 15, 18, ${rt * 0.8})` : `rgba(255, 255, 255, ${rt * 0.85})`;
         for (const rib of ribbons) {
           rib.x += rib.vx;
           ctx.fillText(rib.text, rib.x, rib.y);
         }
       }
 
-      // 0-780ms: Dual staggered ASCII glyph shockwave rings
       const rings = [
         { delay: 0, dur: 660, glyphCount: 68, maxAlpha: 0.9 },
         { delay: 90, dur: 700, glyphCount: 54, maxAlpha: 0.65 },
@@ -245,7 +249,12 @@ export function AsciiExplosionCanvas({
 
           ctx.save();
           ctx.font = `700 ${Math.round(13 + (1 - p) * 6)}px "JetBrains Mono Variable", ui-monospace, monospace`;
-          ctx.fillStyle = p < 0.2 ? `rgba(255, 255, 255, ${alpha})` : `rgba(255, 69, 0, ${alpha})`;
+          ctx.fillStyle =
+            p < 0.2
+              ? isLight
+                ? `rgba(15, 15, 18, ${alpha})`
+                : `rgba(255, 255, 255, ${alpha})`
+              : `rgba(255, 69, 0, ${alpha})`;
           for (let i = 0; i < ring.glyphCount; i++) {
             const a = (i / ring.glyphCount) * Math.PI * 2 + p * 0.6;
             const gx = cx + Math.cos(a) * radius;
@@ -258,7 +267,6 @@ export function AsciiExplosionCanvas({
         }
       }
 
-      // 0-2100ms: Multi-scale ASCII bit particles with motion trails
       let aliveCount = 0;
       for (const p of particles) {
         p.life += 1;
@@ -282,8 +290,7 @@ export function AsciiExplosionCanvas({
           DECAY_GLYPHS.length - 1,
           Math.floor(ratio * DECAY_GLYPHS.length),
         );
-        const ch =
-          ratio < 0.28 ? BIT_GLYPHS[p.glyphIdx]! : DECAY_GLYPHS[decayIdx]!;
+        const ch = ratio < 0.28 ? BIT_GLYPHS[p.glyphIdx]! : DECAY_GLYPHS[decayIdx]!;
 
         ctx.font = `${p.hero ? 700 : 500} ${p.size}px "JetBrains Mono Variable", ui-monospace, monospace`;
 
@@ -294,7 +301,7 @@ export function AsciiExplosionCanvas({
           ctx.fillText(ch, p.px1, p.py1);
         }
 
-        ctx.fillStyle = particleColor(ratio, alpha, p.hot);
+        ctx.fillStyle = particleColor(ratio, alpha, p.hot, isLight);
         ctx.fillText(ch, p.x, p.y);
       }
 
@@ -368,11 +375,11 @@ export function AsciiBurnBurst({ bursts }: { bursts: BurnBurst[] }) {
         maxLife: 24,
       });
 
-      for (let i = 0; i < 85; i++) {
+      for (let i = 0; i < 80; i++) {
         const px = b.rect.left + Math.random() * b.rect.width;
         const py = b.rect.top + Math.random() * b.rect.height;
         const angle = Math.atan2(py - cy, px - cx) + (Math.random() - 0.5) * 0.7;
-        const speed = 2.2 + Math.random() * 7.2;
+        const speed = 2.2 + Math.random() * 7;
         const hero = Math.random() < 0.2;
         particlesRef.current.push({
           x: px,
@@ -384,7 +391,7 @@ export function AsciiBurnBurst({ bursts }: { bursts: BurnBurst[] }) {
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed - 0.9,
           life: 0,
-          maxLife: 38 + Math.random() * 24,
+          maxLife: 36 + Math.random() * 24,
           glyphIdx: Math.floor(Math.random() * BIT_GLYPHS.length),
           size: hero ? 15 : 11 + Math.floor(Math.random() * 3),
           hot: Math.random() < 0.48,
@@ -416,6 +423,7 @@ export function AsciiBurnBurst({ bursts }: { bursts: BurnBurst[] }) {
         canvas.style.width = `${w}px`;
         canvas.style.height = `${h}px`;
       }
+      const isLight = isLightTheme();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
       ctx.textAlign = 'center';
@@ -450,8 +458,9 @@ export function AsciiBurnBurst({ bursts }: { bursts: BurnBurst[] }) {
         const ratio = p.life / p.maxLife;
         const alpha = 1 - ratio;
         ctx.font = `${p.hero ? 700 : 500} ${p.size}px "JetBrains Mono Variable", ui-monospace, monospace`;
-        ctx.fillStyle = particleColor(ratio, alpha, p.hot);
-        const ch = DECAY_GLYPHS[Math.min(DECAY_GLYPHS.length - 1, Math.floor(ratio * DECAY_GLYPHS.length))]!;
+        ctx.fillStyle = particleColor(ratio, alpha, p.hot, isLight);
+        const ch =
+          DECAY_GLYPHS[Math.min(DECAY_GLYPHS.length - 1, Math.floor(ratio * DECAY_GLYPHS.length))]!;
         ctx.fillText(ch, p.x, p.y);
         next.push(p);
       }

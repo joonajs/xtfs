@@ -1,5 +1,10 @@
-import { Upload } from 'lucide-react';
+import { Flame, Upload } from 'lucide-react';
 import { motion } from 'motion/react';
+
+function isApplePlatform(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return /mac|iphone|ipad|ipod/i.test(navigator.userAgent);
+}
 
 export function EmptyState({
   armed,
@@ -10,15 +15,17 @@ export function EmptyState({
   onHoverChange: (hovered: boolean) => void;
   onPickFiles: () => void;
 }) {
+  const pasteShortcut = isApplePlatform() ? '⌘V' : 'Ctrl+V';
+
   return (
     <motion.div
       data-shatter
-      initial={{ opacity: 0, y: 8 }}
+      initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.28, ease: 'easeOut' }}
-      className="mx-auto flex max-w-md flex-col items-center justify-center px-4 py-6 text-center sm:py-10"
+      transition={{ duration: 0.24, ease: 'easeOut' }}
+      className="mx-auto flex max-w-md flex-col items-center justify-center px-4 py-5 text-center sm:py-9"
     >
-      {/* Transparent interactive target centered over AsciiStageCanvas radar */}
+      {/* Interactive radar hit target aligned with AsciiStageCanvas */}
       <button
         id="radar-anchor"
         type="button"
@@ -26,26 +33,45 @@ export function EmptyState({
         onMouseEnter={() => onHoverChange(true)}
         onMouseLeave={() => onHoverChange(false)}
         aria-label="Upload files"
-        className="h-[250px] w-[250px] rounded-full focus:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent)] sm:h-[300px] sm:w-[300px] cursor-pointer"
+        className="h-[240px] w-[240px] rounded-full focus:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent)] sm:h-[290px] sm:w-[290px] cursor-pointer"
       />
 
       <h2 className="mt-2 text-lg font-medium tracking-[-0.02em] text-[var(--text)]">
         {armed ? 'Drop files to share once' : 'Drop files anywhere'}
       </h2>
       <p className="mt-1.5 max-w-xs text-sm leading-relaxed text-[var(--text-muted)]">
-        Paste from clipboard or choose files below. Everything disappears when the room closes.
+        {armed
+          ? 'One-time mode is active. Files are wiped immediately after first download.'
+          : 'Paste from clipboard or choose files below. Everything disappears when the room closes.'}
       </p>
 
-      <button
-        type="button"
-        onClick={onPickFiles}
-        onMouseEnter={() => onHoverChange(true)}
-        onMouseLeave={() => onHoverChange(false)}
-        className="mt-5 inline-flex h-11 sm:h-9 items-center gap-2 rounded-[4px] border border-[var(--border-strong)] bg-[var(--surface-1)]/90 px-4 text-xs font-medium text-[var(--text)] transition hover:border-[var(--accent)]/60 hover:bg-[var(--surface-2)] active:scale-[0.98] cursor-pointer"
-      >
-        <Upload className="h-3.5 w-3.5 text-[var(--accent)]" />
-        <span>{armed ? 'Choose one-time file' : 'Choose files'}</span>
-      </button>
+      <div className="mt-5 flex items-center gap-3">
+        <button
+          type="button"
+          onClick={onPickFiles}
+          onMouseEnter={() => onHoverChange(true)}
+          onMouseLeave={() => onHoverChange(false)}
+          className={`inline-flex h-9 items-center gap-2 rounded-[3px] border px-4 text-xs font-medium transition active:scale-[0.98] cursor-pointer ${
+            armed
+              ? 'border-[var(--accent)] bg-[var(--accent)] text-white hover:bg-[var(--accent-hover)]'
+              : 'border-[var(--border-strong)] bg-[var(--surface-1)]/92 text-[var(--text)] hover:border-[var(--accent)]/60 hover:bg-[var(--surface-2)]'
+          }`}
+        >
+          {armed ? (
+            <Flame className="h-3.5 w-3.5" />
+          ) : (
+            <Upload className="h-3.5 w-3.5 text-[var(--accent)]" />
+          )}
+          <span>{armed ? 'Choose one-time file' : 'Choose files'}</span>
+        </button>
+
+        <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-[var(--text-subtle)]">
+          <kbd className="rounded-[2px] border border-[var(--border-strong)] bg-[var(--surface-1)]/80 px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+            {pasteShortcut}
+          </kbd>
+          <span>to paste</span>
+        </span>
+      </div>
     </motion.div>
   );
 }

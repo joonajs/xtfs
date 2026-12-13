@@ -1,4 +1,4 @@
-import type { PointerEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 export function CardShell({
   itemId,
@@ -11,27 +11,12 @@ export function CardShell({
   className?: string;
   children: ReactNode;
 }) {
-  const handlePointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    e.currentTarget.style.setProperty('--mx', `${e.clientX - rect.left}px`);
-    e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`);
-  };
-
-  const handlePointerLeave = (e: PointerEvent<HTMLDivElement>) => {
-    e.currentTarget.style.setProperty('--mx', '-999px');
-    e.currentTarget.style.setProperty('--my', '-999px');
-  };
-
   return (
     <div
       data-shatter
       data-item-id={itemId}
-      onPointerMove={handlePointerMove}
-      onPointerLeave={handlePointerLeave}
-      className={`group relative rounded-[6px] card-surface card-spotlight ${className} ${
-        burn
-          ? 'border-[#ff4500]/40 hover:border-[#ff4500]/70'
-          : 'hover:border-[var(--border-strong)]'
+      className={`group relative rounded-[4px] card-surface ${className} ${
+        burn ? 'border-[var(--accent-border)] hover:border-[var(--accent)]' : ''
       }`}
     >
       {children}

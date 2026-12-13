@@ -17,7 +17,7 @@ export function UploadingCard({
     <CardShell burn={task.burn}>
       <div className="flex items-center gap-3">
         {task.status === 'error' ? (
-          <AlertCircle className="h-5 w-5 shrink-0 text-[#ff5a42]" />
+          <AlertCircle className="h-4 w-4 shrink-0 text-[var(--accent-text)]" />
         ) : (
           <span className="w-9 shrink-0 font-mono text-xs font-semibold tabular-nums text-[var(--accent)]">
             {pct}%
@@ -29,9 +29,9 @@ export function UploadingCard({
             {middleEllipsis(task.name, 28)}
           </p>
           {task.status === 'error' ? (
-            <p className="mt-0.5 text-xs text-[#ff5a42]">{task.error}</p>
+            <p className="mt-0.5 text-xs text-[var(--accent-text)]">{task.error}</p>
           ) : (
-            <p className="mt-0.5 text-xs tabular-nums text-[var(--text-muted)]">
+            <p className="mt-0.5 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
               {formatBytes(task.size)}
               {speed ? ` · ${speed}` : ''}
             </p>
@@ -42,7 +42,7 @@ export function UploadingCard({
           type="button"
           onClick={task.status === 'error' ? () => onDismiss(task.tempId) : task.cancel}
           aria-label={task.status === 'error' ? 'Dismiss error' : 'Cancel upload'}
-          className="flex h-11 w-11 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-[4px] text-[var(--text-muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--text)] cursor-pointer"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[3px] text-[var(--text-muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--text)] cursor-pointer"
         >
           <X className="h-4 w-4" />
         </button>

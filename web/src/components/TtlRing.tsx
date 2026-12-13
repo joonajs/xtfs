@@ -12,7 +12,18 @@ function formatCountdown(ms: number): string {
 }
 
 export function TtlRing({ expiresAt }: { expiresAt: number }) {
-  const initialTotalRef = useRef<number>(Math.max(1000, expiresAt - Date.now()));
+  const initialTotalRef = useRef<{ expiresAt: number; total: number }>({
+    expiresAt,
+    total: Math.max(1000, expiresAt - Date.now()),
+  });
+
+  if (initialTotalRef.current.expiresAt !== expiresAt) {
+    initialTotalRef.current = {
+      expiresAt,
+      total: Math.max(1000, expiresAt - Date.now()),
+    };
+  }
+
   const [remaining, setRemaining] = useState(() => Math.max(0, expiresAt - Date.now()));
 
   useEffect(() => {
@@ -22,7 +33,7 @@ export function TtlRing({ expiresAt }: { expiresAt: number }) {
     return () => window.clearInterval(id);
   }, [expiresAt]);
 
-  const progress = Math.max(0, Math.min(1, remaining / initialTotalRef.current));
+  const progress = Math.max(0, Math.min(1, remaining / initialTotalRef.current.total));
   const urgent = remaining <= 60_000;
   const r = 6;
   const circumference = 2 * Math.PI * r;
@@ -31,11 +42,11 @@ export function TtlRing({ expiresAt }: { expiresAt: number }) {
   return (
     <span
       title="Time until room self-destructs"
-      className={`inline-flex items-center gap-1.5 text-xs tabular-nums ${
-        urgent ? 'text-[#ff5a42]' : 'text-[var(--text-muted)]'
+      className={`inline-flex items-center gap-1.5 font-mono text-xs tabular-nums ${
+        urgent ? 'text-[var(--accent-text)]' : 'text-[var(--text-muted)]'
       }`}
     >
-      <svg className="h-3.5 w-3.5 -rotate-90" viewBox="0 0 16 16" aria-hidden="true">
+      <svg className="h-3.5 w-3.5 -rotate-90 shrink-0" viewBox="0 0 16 16" aria-hidden="true">
         <circle
           cx="8"
           cy="8"

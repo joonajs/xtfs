@@ -636,3 +636,64 @@ async fn destroy_endpoint_requires_auth_and_triggers_shutdown() {
     handle.close().await;
     assert!(!dir.exists());
 }
+
+#[tokio::test]
+async fn burn_text_redacts_secret_until_burned_once() {
+    let handle = start_room(RoomConfig {
+        port: 0,
+        host: "127.0.0.1".into(),
+        no_key: true,
+        ..Default::default()
+    })
+    .await
+    .unwrap();
+
+    let client = Client::new();
+    let base = base_http(handle.port);
+
+    let created: Value = client
+        .post(format!("{base}/api/texts"))
+        .json(&json!({ "text": "super-secret-passphrase", "burn": true }))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+
+    let id = created["id"].as_str().unwrap();
+    assert_eq!(created["name"], "One-time note");
+    assert!(created.get("text").is_none());
+
+    let state: Value = client
+        .get(format!("{base}/api/state"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let listed = &state["items"][0];
+    assert_eq!(listed["name"], "One-time note");
+    assert!(listed.get("text").is_none());
+
+    // First burn reveals text
+    let reveal = client
+        .post(format!("{base}/api/items/{id}/burn"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(reveal.status(), StatusCode::OK);
+    let revealed_body: Value = reveal.json().await.unwrap();
+    assert_eq!(revealed_body["text"], "super-secret-passphrase");
+
+    // Second burn returns 404
+    let second = client
+        .post(format!("{base}/api/items/{id}/burn"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(second.status(), StatusCode::NOT_FOUND);
+
+    handle.close().await;
+}

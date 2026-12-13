@@ -10,6 +10,22 @@ const PEER_SLOTS = [
   { angle: 3.38, radius: 96 },
 ];
 
+const MARK_SQUARES: Array<[number, number]> = [
+  [0, 0],
+  [1, 1],
+  [2, 0],
+  [2, 2],
+  [0, 2],
+];
+
+function isLightTheme(): boolean {
+  if (typeof document === 'undefined') return false;
+  const attr = document.documentElement.dataset.theme;
+  if (attr === 'light') return true;
+  if (attr === 'dark') return false;
+  return window.matchMedia('(prefers-color-scheme: light)').matches;
+}
+
 export function AsciiStageCanvas({
   dimmed,
   armed,
@@ -84,19 +100,16 @@ export function AsciiStageCanvas({
       } = stateRef.current;
       hoverMix += ((isHovered ? 1 : 0) - hoverMix) * 0.12;
 
-      const isLight =
-        typeof window !== 'undefined' &&
-        window.matchMedia('(prefers-color-scheme: light)').matches;
-
+      const isLight = isLightTheme();
       ctx.clearRect(0, 0, w, h);
 
-      const monoRgb = isLight ? '12, 12, 16' : '244, 244, 246';
-      const orangeRgb = isLight ? '232, 62, 0' : '255, 69, 0';
+      const monoRgb = isLight ? '13, 13, 16' : '244, 244, 246';
+      const orangeRgb = isLight ? '224, 60, 0' : '255, 69, 0';
 
       // Locate integrated radar center from #radar-anchor when visible
       let cx = w / 2;
       let cy = Math.min(h * 0.36, 290);
-      let radarR = w < 640 ? 124 : 148;
+      let radarR = w < 640 ? 120 : 146;
       if (!isDimmed) {
         const anchor = document.getElementById('radar-anchor');
         if (anchor) {
@@ -109,7 +122,7 @@ export function AsciiStageCanvas({
         }
       }
 
-      // 1. Living ASCII field across viewport
+      // 1. Reactive ASCII field across viewport
       const cell = 24;
       const cols = Math.ceil(w / cell) + 1;
       const rows = Math.ceil(h / cell) + 1;
@@ -136,7 +149,7 @@ export function AsciiStageCanvas({
             const dx = px - cx;
             const dy = py - cy;
             const dist = Math.hypot(dx, dy);
-            if (dist > 28 && dist < radarR + 75) {
+            if (dist > 26 && dist < radarR + 75) {
               const cellAngle = Math.atan2(dy, dx);
               const delta = (angle - cellAngle + Math.PI * 2) % (Math.PI * 2);
               if (delta < 0.9) {
@@ -155,8 +168,8 @@ export function AsciiStageCanvas({
           }
 
           const baseAlpha = isDimmed
-            ? 0.02 + wave * 0.032
-            : 0.032 + wave * 0.068;
+            ? (isLight ? 0.03 : 0.02) + wave * (isLight ? 0.04 : 0.03)
+            : (isLight ? 0.045 : 0.032) + wave * (isLight ? 0.075 : 0.068);
 
           const glow = Math.max(sweepEnergy * 0.42, cursorEnergy * 0.34);
           const alpha = Math.min(0.75, baseAlpha + glow);
@@ -183,12 +196,12 @@ export function AsciiStageCanvas({
         }
       }
 
-      // 2. Integrated center radar (only in empty state)
+      // 2. Integrated center radar (empty state)
       if (!isDimmed) {
         // Subtle ambient orange core aura
         const aura = ctx.createRadialGradient(cx, cy, 0, cx, cy, radarR * 1.15);
-        aura.addColorStop(0, `rgba(${orangeRgb}, ${0.09 + hoverMix * 0.07})`);
-        aura.addColorStop(0.55, `rgba(${orangeRgb}, 0.025)`);
+        aura.addColorStop(0, `rgba(${orangeRgb}, ${0.08 + hoverMix * 0.06})`);
+        aura.addColorStop(0.55, `rgba(${orangeRgb}, 0.02)`);
         aura.addColorStop(1, `rgba(${orangeRgb}, 0)`);
         ctx.fillStyle = aura;
         ctx.beginPath();
@@ -218,7 +231,7 @@ export function AsciiStageCanvas({
         ctx.stroke();
 
         // Signal Orange sweeping phosphor wedge
-        const trailSpan = 0.95;
+        const trailSpan = 0.92;
         const slices = 20;
         for (let s = 0; s < slices; s++) {
           const t0 = s / slices;
@@ -247,7 +260,7 @@ export function AsciiStageCanvas({
           const rr = radarR * ring.scale;
           ctx.beginPath();
           ctx.arc(cx, cy, rr, 0, Math.PI * 2);
-          ctx.strokeStyle = `rgba(${monoRgb}, ${0.08 + hoverMix * 0.06})`;
+          ctx.strokeStyle = `rgba(${monoRgb}, ${0.09 + hoverMix * 0.06})`;
           ctx.lineWidth = 1;
           ctx.stroke();
 
@@ -294,29 +307,21 @@ export function AsciiStageCanvas({
         ctx.beginPath();
         ctx.moveTo(cx, cy);
         ctx.lineTo(cx + Math.cos(angle) * radarR, cy + Math.sin(angle) * radarR);
-        ctx.strokeStyle = `rgba(${orangeRgb}, ${0.72 + hoverMix * 0.28})`;
+        ctx.strokeStyle = `rgba(${orangeRgb}, ${0.74 + hoverMix * 0.26})`;
         ctx.lineWidth = 1.3;
         ctx.stroke();
 
-        // Center 5-square XTEMPS X mark
+        // Center 5-square uniform monochrome mark (no orange center dot/square)
         const unit = 5.5 + hoverMix * 1.1;
         const total = unit * 3;
         const ox = cx - total / 2;
         const oy = cy - total / 2;
-        const outerSquares: Array<[number, number]> = [
-          [0, 0],
-          [2, 0],
-          [2, 2],
-          [0, 2],
-        ];
         ctx.fillStyle = isArmed
           ? `rgba(${orangeRgb}, 0.95)`
-          : `rgba(${monoRgb}, ${0.86 + hoverMix * 0.14})`;
-        for (const [sx, sy] of outerSquares) {
+          : `rgba(${monoRgb}, ${0.88 + hoverMix * 0.12})`;
+        for (const [sx, sy] of MARK_SQUARES) {
           ctx.fillRect(ox + sx * unit, oy + sy * unit, unit, unit);
         }
-        ctx.fillStyle = `rgba(${orangeRgb}, 1)`;
-        ctx.fillRect(ox + unit, oy + unit, unit, unit);
       }
 
       if (!reduced) {

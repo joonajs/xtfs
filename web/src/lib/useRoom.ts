@@ -14,12 +14,20 @@ import {
 } from './api';
 import { getDeviceIdentity } from './device';
 import { RoomSocket } from './socket';
-import type { Peer, RoomInfo, RoomItem, ToastMessage, UploadTask } from './types';
+import type {
+  Peer,
+  RevealedBurnItem,
+  RoomInfo,
+  RoomItem,
+  ToastMessage,
+  UploadTask,
+} from './types';
 
 export type RoomStatus =
   | { kind: 'loading' }
   | { kind: 'unauthorized'; pinEnabled: boolean }
   | { kind: 'ready' }
+  | { kind: 'error'; message: string }
   | { kind: 'closed'; shatterRects: ShatterRect[] };
 
 function makeTempId(): string {
@@ -44,18 +52,19 @@ function captureShatterRects(): ShatterRect[] {
 export function useRoom() {
   const identity = useMemo(() => getDeviceIdentity(), []);
   const [status, setStatus] = useState<RoomStatus>({ kind: 'loading' });
+  const [connectionState, setConnectionState] = useState<'connected' | 'reconnecting'>('connected');
   const [room, setRoom] = useState<RoomInfo | null>(null);
   const [items, setItems] = useState<RoomItem[]>([]);
   const [peers, setPeers] = useState<Peer[]>([]);
   const [uploads, setUploads] = useState<UploadTask[]>([]);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
-  const [burnedIds, setBurnedIds] = useState<Set<string>>(() => new Set());
   const [burnBursts, setBurnBursts] = useState<BurnBurst[]>([]);
-  const [revealedBurnText, setRevealedBurnText] = useState<Record<string, string>>({});
+  const [revealedNotes, setRevealedNotes] = useState<RevealedBurnItem[]>([]);
 
   const knownPeersRef = useRef<Set<string>>(new Set());
   const itemsRef = useRef<RoomItem[]>([]);
   itemsRef.current = items;
+  const selfBurnedIdsRef = useRef<Set<string>>(new Set());
   const closedRef = useRef(false);
 
   const triggerClosed = useCallback(() => {
@@ -73,7 +82,7 @@ export function useRoom() {
     }, 2600);
   }, []);
 
-  const loadState = useCallback(async () => {
+  const syncState = useCallback(async (isInitial: boolean) => {
     try {
       const data = await fetchRoomState();
       setRoom(data.room);
@@ -81,15 +90,21 @@ export function useRoom() {
       setPeers(data.peers);
       knownPeersRef.current = new Set(data.peers.map((p) => p.peerId));
       closedRef.current = false;
+      setConnectionState('connected');
       setStatus({ kind: 'ready' });
     } catch (err) {
       if (err instanceof UnauthorizedError) {
         setStatus({ kind: 'unauthorized', pinEnabled: err.pinEnabled });
-      } else {
-        triggerClosed();
+      } else if (isInitial) {
+        setStatus({
+          kind: 'error',
+          message: err instanceof Error ? err.message : 'Unable to reach room server',
+        });
       }
     }
-  }, [triggerClosed]);
+  }, []);
+
+  const loadState = useCallback(() => syncState(true), [syncState]);
 
   useEffect(() => {
     void loadState();
@@ -99,13 +114,22 @@ export function useRoom() {
     if (status.kind !== 'ready') return;
 
     const socket = new RoomSocket(identity, {
+      onConnected: (isReconnect) => {
+        setConnectionState('connected');
+        if (isReconnect) {
+          void syncState(false);
+        }
+      },
+      onDisconnected: () => {
+        setConnectionState('reconnecting');
+      },
       onEvent: (ev) => {
         switch (ev.type) {
           case 'peers': {
             const prevIds = knownPeersRef.current;
             for (const p of ev.peers) {
               if (!prevIds.has(p.peerId) && p.peerId !== identity.peerId) {
-                pushToast(`${p.device} joined`, 'accent');
+                pushToast(`${p.device} joined`);
               }
             }
             knownPeersRef.current = new Set(ev.peers.map((p) => p.peerId));
@@ -121,8 +145,8 @@ export function useRoom() {
           }
           case 'item:remove': {
             const existing = itemsRef.current.find((i) => i.id === ev.id);
+            const wasSelfBurned = selfBurnedIdsRef.current.has(ev.id);
             if (ev.reason === 'burned') {
-              setBurnedIds((prev) => new Set(prev).add(ev.id));
               const el = document.querySelector(`[data-item-id="${CSS.escape(ev.id)}"]`);
               if (el) {
                 const r = el.getBoundingClientRect();
@@ -136,9 +160,11 @@ export function useRoom() {
                   ]);
                 }
               }
-              if (existing) {
-                pushToast(`${existing.name} burned`, 'burn');
-              }
+            }
+            if (wasSelfBurned) {
+              selfBurnedIdsRef.current.delete(ev.id);
+            } else if (ev.reason === 'burned' && existing) {
+              pushToast(`${existing.name} burned`, 'burn');
             }
             setItems((prev) => prev.filter((i) => i.id !== ev.id));
             break;
@@ -159,7 +185,7 @@ export function useRoom() {
     });
 
     return () => socket.dispose();
-  }, [status.kind, identity, pushToast, triggerClosed]);
+  }, [status.kind, identity, pushToast, syncState, triggerClosed]);
 
   const unlockWithPin = useCallback(
     async (pin: string) => {
@@ -178,7 +204,7 @@ export function useRoom() {
         setItems((prev) => (prev.some((i) => i.id === item.id) ? prev : [item, ...prev]));
       } catch (err) {
         const message = err instanceof ApiError ? err.message : 'Failed to send text';
-        pushToast(message, 'burn');
+        pushToast(message, 'error');
         throw err;
       }
     },
@@ -229,7 +255,7 @@ export function useRoom() {
             if (cancelled) return;
             const errorMsg =
               err instanceof ApiError && err.status === 413
-                ? 'Room is full'
+                ? 'Room storage limit reached'
                 : err instanceof Error
                   ? err.message
                   : 'Upload failed';
@@ -254,25 +280,52 @@ export function useRoom() {
         await deleteItem(id);
         setItems((prev) => prev.filter((i) => i.id !== id));
       } catch (err) {
-        pushToast(err instanceof Error ? err.message : 'Delete failed', 'burn');
+        pushToast(err instanceof Error ? err.message : 'Delete failed', 'error');
       }
     },
     [pushToast],
   );
 
   const revealBurnText = useCallback(
-    async (id: string): Promise<string | null> => {
+    async (item: RoomItem): Promise<string | null> => {
+      selfBurnedIdsRef.current.add(item.id);
+      const el = document.querySelector(`[data-item-id="${CSS.escape(item.id)}"]`);
+      const rect = el?.getBoundingClientRect();
       try {
-        const text = await burnTextItem(id);
-        setRevealedBurnText((prev) => ({ ...prev, [id]: text }));
+        const text = await burnTextItem(item.id);
+        if (rect && rect.width > 0 && rect.height > 0) {
+          setBurnBursts((prev) => [
+            ...prev.slice(-6),
+            {
+              id: item.id,
+              rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
+            },
+          ]);
+        }
+        setRevealedNotes((prev) => [
+          {
+            id: item.id,
+            text,
+            from: item.from,
+            createdAt: item.createdAt,
+          },
+          ...prev.filter((n) => n.id !== item.id),
+        ]);
+        setItems((prev) => prev.filter((i) => i.id !== item.id));
+        pushToast('Revealed — deleted from server', 'burn');
         return text;
       } catch (err) {
-        pushToast(err instanceof Error ? err.message : 'Already burned', 'burn');
+        selfBurnedIdsRef.current.delete(item.id);
+        pushToast(err instanceof Error ? err.message : 'Already burned', 'error');
         return null;
       }
     },
     [pushToast],
   );
+
+  const dismissRevealedNote = useCallback((id: string) => {
+    setRevealedNotes((prev) => prev.filter((n) => n.id !== id));
+  }, []);
 
   const copyText = useCallback(
     async (text: string, label = 'Copied') => {
@@ -280,38 +333,42 @@ export function useRoom() {
       if (ok) {
         pushToast(label);
       } else {
-        pushToast('Copy blocked by browser', 'burn');
+        pushToast('Copy blocked by browser', 'error');
       }
     },
     [pushToast],
   );
 
-  const triggerRoomDestroy = useCallback(async () => {
-    triggerClosed();
+  const triggerRoomDestroy = useCallback(async (): Promise<boolean> => {
     try {
       await destroyRoom();
-    } catch {
-      // Room may already be shutting down
+      triggerClosed();
+      return true;
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : 'Failed to end room', 'error');
+      return false;
     }
-  }, [triggerClosed]);
+  }, [pushToast, triggerClosed]);
 
   return {
     identity,
     status,
+    connectionState,
     room,
     items,
     peers,
     uploads,
     toasts,
-    burnedIds,
     burnBursts,
-    revealedBurnText,
+    revealedNotes,
+    loadState,
     unlockWithPin,
     sendText,
     uploadFiles,
     dismissUpload,
     removeItem,
     revealBurnText,
+    dismissRevealedNote,
     copyText,
     pushToast,
     triggerRoomDestroy,

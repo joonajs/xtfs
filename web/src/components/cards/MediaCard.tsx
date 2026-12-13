@@ -24,14 +24,14 @@ export function MediaCard({
         <div className="mb-3">
           <BurnBadge label={isVideo ? 'One-time video' : 'One-time audio'} />
         </div>
-        <div className="flex items-center justify-between gap-3 rounded-[4px] border border-dashed border-[var(--accent)]/40 bg-[var(--surface-2)]/70 p-3">
+        <div className="flex items-center justify-between gap-3 rounded-[3px] border border-dashed border-[var(--accent-border)] bg-[var(--surface-2)]/70 p-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <Flame className="h-4 w-4 shrink-0 text-[var(--accent)]" />
             <div className="min-w-0">
               <p className="truncate text-sm font-medium text-[var(--text)]">
                 {middleEllipsis(item.name, 26)}
               </p>
-              <p className="text-xs tabular-nums text-[var(--text-muted)]">
+              <p className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
                 {formatBytes(item.size)}
               </p>
             </div>
@@ -39,7 +39,8 @@ export function MediaCard({
           <a
             href={dlUrl}
             download={item.name}
-            className="inline-flex h-11 sm:h-8 shrink-0 items-center gap-1.5 rounded-[4px] btn-accent px-3 text-xs font-medium"
+            draggable={false}
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[3px] btn-accent px-3 text-xs font-medium transition active:scale-[0.98]"
           >
             <Download className="h-3.5 w-3.5" />
             <span>Save once</span>
@@ -57,12 +58,12 @@ export function MediaCard({
           src={inlineUrl}
           controls
           preload="metadata"
-          className="max-h-72 w-full rounded-[4px] bg-black"
+          className="max-h-64 w-full rounded-[3px] bg-black"
         />
       ) : (
-        <div className="rounded-[4px] bg-[var(--surface-2)] p-3">
+        <div className="rounded-[3px] border border-[var(--border)] bg-[var(--surface-2)] p-3">
           <div className="mb-2 flex items-center gap-2 text-xs text-[var(--text-muted)]">
-            <Music className="h-4 w-4 text-[var(--accent)]" />
+            <Music className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
             <span className="truncate font-medium text-[var(--text)]">
               {middleEllipsis(item.name, 30)}
             </span>
@@ -78,7 +79,7 @@ export function MediaCard({
             {middleEllipsis(item.name, 28)}
           </p>
         </div>
-        <span className="shrink-0 text-xs tabular-nums text-[var(--text-subtle)]">
+        <span className="shrink-0 font-mono text-[11px] tabular-nums text-[var(--text-subtle)]">
           {formatBytes(item.size)}
         </span>
       </div>

@@ -408,9 +408,9 @@ impl AppState {
 
         let _ = self
             .events_tx
-            .send(ServerEvent::ItemAdd { item: broadcast_item });
+            .send(ServerEvent::ItemAdd { item: broadcast_item.clone() });
         let _ = self.events_tx.send(ServerEvent::Room { room: room_info });
-        Some(item)
+        Some(broadcast_item)
     }
 
     pub fn get_item(&self, id: &str) -> Option<RoomItem> {
