@@ -11,6 +11,7 @@ export function CardMeta({
   onCopy,
   onDelete,
   hideDownload = false,
+  readOnly = false,
 }: {
   item: RoomItem;
   nowMs: number;
@@ -19,6 +20,7 @@ export function CardMeta({
   onCopy?: (val: string) => void;
   onDelete: (id: string) => void;
   hideDownload?: boolean;
+  readOnly?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
   const timerRef = useRef<number | null>(null);
@@ -45,6 +47,18 @@ export function CardMeta({
         <span className="shrink-0 font-mono text-[11px] tabular-nums">
           {formatRelativeTime(item.createdAt, nowMs)}
         </span>
+        {item.kind === 'file' && !item.burn && item.downloads > 0 && (
+          <>
+            <span aria-hidden="true">·</span>
+            <span
+              title={`Downloaded ${item.downloads} ${item.downloads === 1 ? 'time' : 'times'}`}
+              className="inline-flex shrink-0 items-center gap-0.5 font-mono text-[11px] tabular-nums text-[var(--text-muted)]"
+            >
+              <Download className="h-2.5 w-2.5" />
+              <span>{item.downloads}</span>
+            </span>
+          </>
+        )}
       </div>
 
       <div className="card-actions flex shrink-0 items-center gap-0.5">
@@ -77,15 +91,17 @@ export function CardMeta({
           </a>
         )}
 
-        <button
-          type="button"
-          onClick={() => onDelete(item.id)}
-          title="Delete"
-          aria-label={`Delete ${item.name}`}
-          className="flex h-8 w-8 sm:h-7 sm:w-7 items-center justify-center rounded-[3px] text-[var(--text-muted)] transition hover:bg-[var(--accent-soft)] hover:text-[var(--accent-text)] cursor-pointer"
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-        </button>
+        {!readOnly && (
+          <button
+            type="button"
+            onClick={() => onDelete(item.id)}
+            title="Delete"
+            aria-label={`Delete ${item.name}`}
+            className="flex h-8 w-8 sm:h-7 sm:w-7 items-center justify-center rounded-[3px] text-[var(--text-muted)] transition hover:bg-[var(--accent-soft)] hover:text-[var(--accent-text)] cursor-pointer"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        )}
       </div>
     </div>
   );

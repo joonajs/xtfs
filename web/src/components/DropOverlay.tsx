@@ -23,7 +23,7 @@ export function DropOverlay({ visible, burn }: { visible: boolean; burn: boolean
               {burn ? <Flame className="h-5 w-5" /> : <Upload className="h-5 w-5" />}
             </div>
             <p className="mt-3.5 text-sm font-medium text-[var(--text)]">
-              {burn ? 'Drop to share once' : 'Drop files to upload'}
+              {burn ? 'Drop to share once' : 'Drop files or folders to upload'}
             </p>
             <p className="mt-1 text-xs text-[var(--text-muted)]">
               {burn

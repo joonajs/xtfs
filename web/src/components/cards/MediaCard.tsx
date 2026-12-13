@@ -8,10 +8,12 @@ import { CardShell } from './CardShell';
 export function MediaCard({
   item,
   nowMs,
+  readOnly = false,
   onDelete,
 }: {
   item: RoomItem;
   nowMs: number;
+  readOnly?: boolean;
   onDelete: (id: string) => void;
 }) {
   const isVideo = item.mime.startsWith('video/');
@@ -46,7 +48,13 @@ export function MediaCard({
             <span>Save once</span>
           </a>
         </div>
-        <CardMeta item={item} nowMs={nowMs} hideDownload onDelete={onDelete} />
+        <CardMeta
+          item={item}
+          nowMs={nowMs}
+          hideDownload
+          readOnly={readOnly}
+          onDelete={onDelete}
+        />
       </CardShell>
     );
   }
@@ -84,7 +92,13 @@ export function MediaCard({
         </span>
       </div>
 
-      <CardMeta item={item} nowMs={nowMs} downloadHref={dlUrl} onDelete={onDelete} />
+      <CardMeta
+        item={item}
+        nowMs={nowMs}
+        downloadHref={dlUrl}
+        readOnly={readOnly}
+        onDelete={onDelete}
+      />
     </CardShell>
   );
 }

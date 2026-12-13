@@ -18,14 +18,23 @@ export class RoomSocket {
   private hasConnectedOnce = false;
   private retryTimer: number | null = null;
   private closedByRoom = false;
+  private deviceName: string;
 
   constructor(
     private readonly identity: DeviceIdentity,
     private readonly handlers: SocketHandlers,
   ) {
+    this.deviceName = identity.device;
     window.addEventListener('online', this.handleWake);
     document.addEventListener('visibilitychange', this.handleVisibility);
     this.connect();
+  }
+
+  rename(device: string): void {
+    this.deviceName = device;
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      this.ws.send(JSON.stringify({ type: 'rename', device }));
+    }
   }
 
   private handleWake = () => {
@@ -66,7 +75,7 @@ export class RoomSocket {
         JSON.stringify({
           type: 'hello',
           peerId: this.identity.peerId,
-          device: this.identity.device,
+          device: this.deviceName,
         }),
       );
       this.handlers.onConnected?.(isReconnect);

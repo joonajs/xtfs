@@ -64,8 +64,17 @@ pub struct RoomItem {
     pub created_at: u64,
     pub from: ItemFrom,
     pub burn: bool,
+    #[serde(default)]
+    pub downloads: u64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShareUrlEntry {
+    pub label: String,
+    pub url: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -73,8 +82,12 @@ pub struct RoomItem {
 pub struct RoomInfo {
     pub name: String,
     pub expires_at: Option<u64>,
+    pub ttl_ms: Option<u64>,
+    pub server_now: u64,
     pub max_size: u64,
     pub used_bytes: u64,
+    pub read_only: bool,
+    pub allow_remote_destroy: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -99,10 +112,14 @@ pub enum ServerEvent {
     Peers { peers: Vec<Peer> },
     #[serde(rename = "item:add")]
     ItemAdd { item: RoomItem },
+    #[serde(rename = "item:update")]
+    ItemUpdate { item: RoomItem },
     #[serde(rename = "item:remove")]
     ItemRemove { id: String, reason: String },
     #[serde(rename = "room")]
     Room { room: RoomInfo },
+    #[serde(rename = "resync")]
+    Resync,
     #[serde(rename = "room:closed")]
     RoomClosed,
 }
@@ -114,6 +131,15 @@ pub enum LogEvent {
     Downloaded { name: String },
     Burned { name: String },
     Deleted { name: String },
+    Cleared { count: usize },
+    TtlExtended { add_secs: u64 },
+}
+
+#[derive(Debug)]
+pub enum DeleteOutcome {
+    Deleted(RoomItem),
+    NotFound,
+    InUse,
 }
 
 pub struct TempDirGuard {
@@ -203,6 +229,8 @@ fn sweep_stale_dirs(base: &Path, current: &Path) {
 }
 
 struct RoomInner {
+    expires_at: Option<u64>,
+    ttl_ms: Option<u64>,
     used_bytes: u64,
     reserved_bytes: u64,
     items: Vec<RoomItem>,
@@ -213,41 +241,55 @@ struct RoomInner {
 
 pub struct AppState {
     pub room_name: String,
-    pub expires_at: Option<u64>,
     pub max_size: u64,
+    pub read_only: bool,
+    pub allow_remote_destroy: bool,
     pub dir: PathBuf,
     pub auth: AuthManager,
     pub share_url: String,
+    pub share_urls: Vec<ShareUrlEntry>,
     pub events_tx: broadcast::Sender<ServerEvent>,
     pub log_tx: broadcast::Sender<LogEvent>,
     destroy_notify: Notify,
+    ttl_notify: Notify,
     destroyed: AtomicBool,
     inner: Mutex<RoomInner>,
 }
 
+pub struct AppStateConfig {
+    pub room_name: String,
+    pub expires_at: Option<u64>,
+    pub ttl_ms: Option<u64>,
+    pub max_size: u64,
+    pub read_only: bool,
+    pub allow_remote_destroy: bool,
+    pub dir: PathBuf,
+    pub auth: AuthManager,
+    pub share_url: String,
+    pub share_urls: Vec<ShareUrlEntry>,
+}
+
 impl AppState {
-    pub fn new(
-        room_name: String,
-        expires_at: Option<u64>,
-        max_size: u64,
-        dir: PathBuf,
-        auth: AuthManager,
-        share_url: String,
-    ) -> Arc<Self> {
+    pub fn new(cfg: AppStateConfig) -> Arc<Self> {
         let (events_tx, _) = broadcast::channel(256);
         let (log_tx, _) = broadcast::channel(256);
         Arc::new(Self {
-            room_name,
-            expires_at,
-            max_size,
-            dir,
-            auth,
-            share_url,
+            room_name: cfg.room_name,
+            max_size: cfg.max_size,
+            read_only: cfg.read_only,
+            allow_remote_destroy: cfg.allow_remote_destroy,
+            dir: cfg.dir,
+            auth: cfg.auth,
+            share_url: cfg.share_url,
+            share_urls: cfg.share_urls,
             events_tx,
             log_tx,
             destroy_notify: Notify::new(),
+            ttl_notify: Notify::new(),
             destroyed: AtomicBool::new(false),
             inner: Mutex::new(RoomInner {
+                expires_at: cfg.expires_at,
+                ttl_ms: cfg.ttl_ms,
                 used_bytes: 0,
                 reserved_bytes: 0,
                 items: Vec::new(),
@@ -258,10 +300,25 @@ impl AppState {
         })
     }
 
+    fn build_room_info(&self, inner: &RoomInner) -> RoomInfo {
+        RoomInfo {
+            name: self.room_name.clone(),
+            expires_at: inner.expires_at,
+            ttl_ms: inner.ttl_ms,
+            server_now: now_ms(),
+            max_size: self.max_size,
+            used_bytes: inner.used_bytes,
+            read_only: self.read_only,
+            allow_remote_destroy: self.allow_remote_destroy,
+        }
+    }
+
     pub fn request_destroy(&self) {
-        self.destroyed.store(true, Ordering::SeqCst);
-        let _ = self.events_tx.send(ServerEvent::RoomClosed);
-        self.destroy_notify.notify_waiters();
+        if !self.destroyed.swap(true, Ordering::SeqCst) {
+            let _ = self.events_tx.send(ServerEvent::RoomClosed);
+            self.destroy_notify.notify_waiters();
+            self.ttl_notify.notify_waiters();
+        }
     }
 
     pub fn is_destroyed(&self) -> bool {
@@ -278,14 +335,42 @@ impl AppState {
         }
     }
 
+    pub fn current_expires_at(&self) -> Option<u64> {
+        let inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        inner.expires_at
+    }
+
+    pub async fn wait_ttl_changed(&self) {
+        self.ttl_notify.notified().await;
+    }
+
+    pub fn extend_ttl(&self, add_secs: u64) -> Option<RoomInfo> {
+        let add_ms = add_secs.saturating_mul(1000);
+        let info = {
+            let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+            let current = inner.expires_at?;
+            let now = now_ms();
+            let base = current.max(now);
+            let next_expires = base.saturating_add(add_ms);
+            inner.expires_at = Some(next_expires);
+            inner.ttl_ms = Some(
+                inner
+                    .ttl_ms
+                    .unwrap_or_else(|| current.saturating_sub(now))
+                    .saturating_add(add_ms),
+            );
+            self.build_room_info(&inner)
+        };
+
+        self.ttl_notify.notify_waiters();
+        let _ = self.log_tx.send(LogEvent::TtlExtended { add_secs });
+        let _ = self.events_tx.send(ServerEvent::Room { room: info.clone() });
+        Some(info)
+    }
+
     pub fn room_info(&self) -> RoomInfo {
         let inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
-        RoomInfo {
-            name: self.room_name.clone(),
-            expires_at: self.expires_at,
-            max_size: self.max_size,
-            used_bytes: inner.used_bytes,
-        }
+        self.build_room_info(&inner)
     }
 
     pub fn state_snapshot(&self, peer_id: Option<String>) -> RoomStateSnapshot {
@@ -310,16 +395,23 @@ impl AppState {
         peers.sort_by_key(|p| p.joined_at);
 
         RoomStateSnapshot {
-            room: RoomInfo {
-                name: self.room_name.clone(),
-                expires_at: self.expires_at,
-                max_size: self.max_size,
-                used_bytes: inner.used_bytes,
-            },
+            room: self.build_room_info(&inner),
             items,
             peers,
             you: YouInfo { peer_id },
         }
+    }
+
+    pub fn list_downloadable_files(&self) -> Vec<RoomItem> {
+        let inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let mut files: Vec<RoomItem> = inner
+            .items
+            .iter()
+            .filter(|i| i.kind == ItemKind::File && !i.burn)
+            .cloned()
+            .collect();
+        files.sort_by_key(|a| a.created_at);
+        files
     }
 
     pub fn can_accept_content_length(&self, len: u64) -> bool {
@@ -355,12 +447,7 @@ impl AppState {
             inner.reserved_bytes = inner.reserved_bytes.saturating_sub(reserved_bytes);
             inner.used_bytes = inner.used_bytes.saturating_add(item.size);
             inner.items.push(item.clone());
-            RoomInfo {
-                name: self.room_name.clone(),
-                expires_at: self.expires_at,
-                max_size: self.max_size,
-                used_bytes: inner.used_bytes,
-            }
+            self.build_room_info(&inner)
         };
 
         let _ = self.log_tx.send(LogEvent::Uploaded {
@@ -384,12 +471,7 @@ impl AppState {
             }
             inner.used_bytes = inner.used_bytes.saturating_add(item.size);
             inner.items.push(item.clone());
-            RoomInfo {
-                name: self.room_name.clone(),
-                expires_at: self.expires_at,
-                max_size: self.max_size,
-                used_bytes: inner.used_bytes,
-            }
+            self.build_room_info(&inner)
         };
 
         let _ = self.log_tx.send(LogEvent::Uploaded {
@@ -406,9 +488,9 @@ impl AppState {
             item.clone()
         };
 
-        let _ = self
-            .events_tx
-            .send(ServerEvent::ItemAdd { item: broadcast_item.clone() });
+        let _ = self.events_tx.send(ServerEvent::ItemAdd {
+            item: broadcast_item.clone(),
+        });
         let _ = self.events_tx.send(ServerEvent::Room { room: room_info });
         Some(broadcast_item)
     }
@@ -416,6 +498,25 @@ impl AppState {
     pub fn get_item(&self, id: &str) -> Option<RoomItem> {
         let inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         inner.items.iter().find(|i| i.id == id).cloned()
+    }
+
+    pub fn record_download(&self, id: &str) {
+        let updated = {
+            let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(item) = inner.items.iter_mut().find(|i| i.id == id) {
+                item.downloads = item.downloads.saturating_add(1);
+                Some(item.clone())
+            } else {
+                None
+            }
+        };
+
+        if let Some(item) = updated {
+            let _ = self.log_tx.send(LogEvent::Downloaded {
+                name: item.name.clone(),
+            });
+            let _ = self.events_tx.send(ServerEvent::ItemUpdate { item });
+        }
     }
 
     pub fn try_claim_burn(&self, id: &str) -> Option<RoomItem> {
@@ -440,12 +541,7 @@ impl AppState {
             let idx = inner.items.iter().position(|i| i.id == id)?;
             let item = inner.items.remove(idx);
             inner.used_bytes = inner.used_bytes.saturating_sub(item.size);
-            let info = RoomInfo {
-                name: self.room_name.clone(),
-                expires_at: self.expires_at,
-                max_size: self.max_size,
-                used_bytes: inner.used_bytes,
-            };
+            let info = self.build_room_info(&inner);
             (item, info)
         };
 
@@ -464,19 +560,18 @@ impl AppState {
         Some(removed)
     }
 
-    pub fn delete_item(&self, id: &str) -> Option<RoomItem> {
+    pub fn delete_item(&self, id: &str) -> DeleteOutcome {
         let (removed, room_info) = {
             let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
-            inner.burning_claims.remove(id);
-            let idx = inner.items.iter().position(|i| i.id == id)?;
+            if inner.burning_claims.contains(id) {
+                return DeleteOutcome::InUse;
+            }
+            let Some(idx) = inner.items.iter().position(|i| i.id == id) else {
+                return DeleteOutcome::NotFound;
+            };
             let item = inner.items.remove(idx);
             inner.used_bytes = inner.used_bytes.saturating_sub(item.size);
-            let info = RoomInfo {
-                name: self.room_name.clone(),
-                expires_at: self.expires_at,
-                max_size: self.max_size,
-                used_bytes: inner.used_bytes,
-            };
+            let info = self.build_room_info(&inner);
             (item, info)
         };
 
@@ -492,7 +587,42 @@ impl AppState {
             reason: "deleted".to_string(),
         });
         let _ = self.events_tx.send(ServerEvent::Room { room: room_info });
-        Some(removed)
+        DeleteOutcome::Deleted(removed)
+    }
+
+    pub fn clear_all_items(&self) -> usize {
+        let (removed, room_info) = {
+            let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+            let all_items = std::mem::take(&mut inner.items);
+            let mut kept = Vec::new();
+            let mut deleted = Vec::new();
+            for item in all_items {
+                if inner.burning_claims.contains(&item.id) {
+                    kept.push(item);
+                } else {
+                    inner.used_bytes = inner.used_bytes.saturating_sub(item.size);
+                    deleted.push(item);
+                }
+            }
+            inner.items = kept;
+            let info = self.build_room_info(&inner);
+            (deleted, info)
+        };
+
+        let count = removed.len();
+        for item in &removed {
+            if item.kind == ItemKind::File {
+                let _ = fs::remove_file(self.dir.join(&item.id));
+            }
+        }
+
+        if count > 0 {
+            let _ = self.log_tx.send(LogEvent::Cleared { count });
+            let _ = self.events_tx.send(ServerEvent::Resync);
+            let _ = self.events_tx.send(ServerEvent::Room { room: room_info });
+        }
+
+        count
     }
 
     pub fn register_peer(&self, peer_id: String, device: String) {
@@ -501,11 +631,17 @@ impl AppState {
             let count = inner.peer_connections.entry(peer_id.clone()).or_insert(0);
             *count += 1;
             let is_new = !inner.peers.contains_key(&peer_id);
-            inner.peers.entry(peer_id.clone()).or_insert(Peer {
-                peer_id,
-                device: device.clone(),
-                joined_at: now_ms(),
-            });
+            inner
+                .peers
+                .entry(peer_id.clone())
+                .and_modify(|p| {
+                    p.device = device.clone();
+                })
+                .or_insert(Peer {
+                    peer_id,
+                    device: device.clone(),
+                    joined_at: now_ms(),
+                });
             let mut peers: Vec<Peer> = inner.peers.values().cloned().collect();
             peers.sort_by_key(|p| p.joined_at);
             (is_new, peers)
@@ -514,6 +650,20 @@ impl AppState {
         if is_new {
             let _ = self.log_tx.send(LogEvent::Joined { device });
         }
+        let _ = self.events_tx.send(ServerEvent::Peers { peers });
+    }
+
+    pub fn rename_peer(&self, peer_id: &str, device: String) {
+        let peers = {
+            let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+            let Some(peer) = inner.peers.get_mut(peer_id) else {
+                return;
+            };
+            peer.device = device;
+            let mut peers: Vec<Peer> = inner.peers.values().cloned().collect();
+            peers.sort_by_key(|p| p.joined_at);
+            peers
+        };
         let _ = self.events_tx.send(ServerEvent::Peers { peers });
     }
 

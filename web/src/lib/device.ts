@@ -1,4 +1,5 @@
 const PEER_ID_KEY = 'xtfs_peer_id';
+const DEVICE_NAME_KEY = 'xtfs_device_name';
 
 function randomHex(byteLen = 8): string {
   const bytes = new Uint8Array(byteLen);
@@ -51,9 +52,36 @@ export function getDeviceIdentity(): DeviceIdentity {
     peerId = randomHex(8);
   }
 
+  let savedName = '';
+  try {
+    savedName = (localStorage.getItem(DEVICE_NAME_KEY) ?? '').trim();
+  } catch {
+    savedName = '';
+  }
+
   cachedIdentity = {
     peerId,
-    device: detectDeviceName(),
+    device: savedName || detectDeviceName(),
+  };
+  return cachedIdentity;
+}
+
+export function saveDeviceName(rawName: string): DeviceIdentity {
+  const current = getDeviceIdentity();
+  const cleaned = rawName.trim().slice(0, 64);
+  const nextDevice = cleaned || detectDeviceName();
+  try {
+    if (cleaned) {
+      localStorage.setItem(DEVICE_NAME_KEY, cleaned);
+    } else {
+      localStorage.removeItem(DEVICE_NAME_KEY);
+    }
+  } catch {
+    // ignore storage failures
+  }
+  cachedIdentity = {
+    peerId: current.peerId,
+    device: nextDevice,
   };
   return cachedIdentity;
 }

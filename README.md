@@ -33,17 +33,20 @@
 
 ## Overview
 
-`xtfs` starts an ephemeral local HTTP + WebSocket server on your machine, prints a LAN URL and terminal QR code, and serves an embedded web UI for dropping files, images, code snippets, links, and notes between devices on the same network.
+`xtfs` starts an ephemeral local HTTP/HTTPS + WebSocket server on your machine, announces `<room-name>.local` over mDNS, prints LAN URLs and a terminal QR code, and serves an embedded web UI for dropping files, folders, images, code snippets, links, and notes between devices on the same network.
 
 When you stop the process (`Ctrl+C`), hit the `--ttl` timer, or destroy the room from the UI, all connected browsers are notified over WebSocket and the temporary storage directory is deleted from disk.
 
 ### Current capabilities
 
 - **Single binary**: The React + Vite frontend is compiled and embedded directly into the Rust executable via `rust-embed`.
-- **Live sync**: Connected devices receive uploads, text snippets, deletions, and peer presence over WebSockets.
+- **Live sync & presence**: Connected devices receive uploads, text snippets, download counters, deletions, editable device nicknames, and automatic lag resync over WebSockets.
 - **Burn-after-read**: Mark files or text notes as one-time so they are removed immediately after the first download or reveal.
+- **Folder drop, upload queue & bulk `.zip`**: Drop entire folders, queue concurrent uploads with retry on error, and download all non-burn files as a zero-overhead streaming `.zip` archive.
+- **Rich inline previews**: Image gallery lightbox with keyboard (`←`/`→`) navigation and copy-to-clipboard, HTTP `Range` audio/video playback, inline PDF and text/code file preview modals, and syntax-highlighted code snippets.
 - **Direct CLI uploads**: Stream files straight into a running room with `curl`.
-- **Range requests & previews**: Inline previews for safe image, audio, and video types with HTTP `Range` support.
+- **Multi-interface & mDNS discovery**: Switch between detected LAN interfaces and `<room-name>.local` right from the Share sheet or via `--ip` / `--interface`.
+- **Optional HTTPS & room permissions**: Run over HTTPS with `--tls` (ephemeral self-signed cert) or `--tls-cert`/`--tls-key`, and restrict guest actions with `--read-only` and `--no-remote-destroy`.
 - **Automatic cleanup**: Files are written to an isolated `xtfs-*` folder inside the OS temp directory using random IDs. Stale temp directories from crashed runs are swept on the next startup.
 
 ## Installation
@@ -70,7 +73,7 @@ cargo install --path .
 xtfs
 ```
 
-On startup, `xtfs` picks a random room name (e.g. `cobalt-seal`), detects your LAN IPv4 address, generates a room key, and prints a scannable QR code in the terminal.
+On startup, `xtfs` picks a random room name (e.g. `cobalt-seal`), detects your LAN IPv4 addresses, advertises `<room-name>.local` over mDNS, generates a room key, and prints a scannable QR code in the terminal.
 
 ## CLI options
 
@@ -78,10 +81,18 @@ On startup, `xtfs` picks a random room name (e.g. `cobalt-seal`), detects your L
 | :--- | :--- | :--- |
 | `-p, --port <PORT>` | `9501` | Port to bind (`0` for OS-assigned; busy ports probe `+1..+20`) |
 | `--host <HOST>` | `0.0.0.0` | Interface address to listen on |
+| `--ip <IP>` | auto | Preferred LAN IPv4 address for share links and QR code |
+| `--interface <NAME>` | auto | Preferred network interface name (or substring) for share links |
 | `--ttl <DURATION>` | none | Auto-destroy room after duration (`90s`, `30m`, `2h`, `1d`) |
 | `--max-size <SIZE>` | `4GB` | Total room storage quota (`500MB`, `4GB`) |
-| `--pin [PIN]` | off | Enable 6-digit PIN login (`--pin` generates one, `--pin 123456` sets a fixed code) |
+| `--pin [PIN]` | off | Enable 6-digit PIN login (`--pin` generates one, `--pin 123456` sets a fixed 6-digit code) |
 | `--no-key` | off | Disable room key authentication (local dev / trusted LAN only) |
+| `--read-only` | off | Prevent guests from uploading, posting text, deleting items, or extending TTL (host can still upload via the printed admin Bearer token) |
+| `--no-remote-destroy` | off | Prevent guests from ending the room remotely from the UI or API |
+| `--tls` | off | Enable HTTPS with an ephemeral self-signed certificate (SANs include LAN IPs, `localhost`, and `<room-name>.local`) |
+| `--tls-cert <PATH>` | none | Path to PEM certificate chain for HTTPS (requires `--tls-key`) |
+| `--tls-key <PATH>` | none | Path to PEM private key for HTTPS (requires `--tls-cert`) |
+| `--no-mdns` | off | Disable mDNS (`.local`) service advertisement on the LAN |
 | `--open` | off | Open the local room URL in your default browser on startup |
 | `--name <NAME>` | random | Override the generated room name |
 | `-h, --help` | | Show help output |
@@ -105,20 +116,22 @@ curl -T secret.zip \
   "http://192.168.1.42:9501/api/files/secret.zip?burn=1"
 ```
 
-If the server was started with `--no-key`, omit the `Authorization` header.
+If the server was started with `--no-key`, omit the `Authorization` header. If started with `--tls` (self-signed), pass `-k` to `curl`.
 
 ## Security & limitations
 
 What is implemented today:
 
-- **Room key & cookie exchange**: Every room generates a 16-byte URL-safe key included in the invite URL and QR code. Opening `/?k=<KEY>` exchanges the key for an `HttpOnly; SameSite=Lax` cookie and redirects to `/` so the key is not left in browser history.
-- **PIN rate limiting**: When `--pin` is enabled, failed attempts are rate-limited per IP (5 failures per minute returns `429`).
+- **Room key & cookie exchange**: Every room generates a 16-byte URL-safe key included in the invite URL and QR code. Opening `/?k=<KEY>` exchanges the key for an `HttpOnly; SameSite=Lax` cookie (plus `Secure` when HTTPS is enabled) and redirects to `/` so the key is not left in browser history.
+- **PIN validation & rate limiting**: `--pin` enforces 6 numeric digits, and failed attempts are rate-limited per IP (5 failures per minute returns `429`).
+- **Host permissions**: `--read-only` and `--no-remote-destroy` block guest mutations/shutdown while keeping a host-only admin Bearer token printed exclusively in the terminal.
+- **Optional HTTPS**: `--tls` generates an ephemeral self-signed TLS cert (or use `--tls-cert`/`--tls-key` for trusted certs), encrypting LAN traffic and unlocking browser secure-context APIs such as clipboard image copy.
 - **Path isolation & safe headers**: User filenames are sanitized and never used as disk paths. Active content types (`.html`, `.svg`, `.js`, etc.) are forced to `Content-Disposition: attachment` with `X-Content-Type-Options: nosniff`, and HTML pages send a strict Content Security Policy.
 - **Burn text redaction**: One-time text notes are redacted in state snapshots and WebSocket broadcasts until explicitly revealed once via `POST /api/items/:id/burn`.
 
 Known limitations:
 
-- **Plain HTTP**: Traffic on the LAN is unencrypted HTTP. Do not run `xtfs` on untrusted or public networks.
+- **Plain HTTP by default**: Unless `--tls` or `--tls-cert`/`--tls-key` is passed, traffic on the LAN is unencrypted HTTP. Do not run plain HTTP `xtfs` on untrusted or public networks.
 - **In-memory metadata**: Room state lives in memory only and is intentionally lost when the process exits.
 
 ## Development
