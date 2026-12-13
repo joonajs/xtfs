@@ -2,6 +2,8 @@ import { useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react
 import { Lock, ShieldAlert } from 'lucide-react';
 import { motion } from 'motion/react';
 import { ApiError } from '../lib/api';
+import { CornerBrackets } from './CornerBrackets';
+import { ScrambleText } from './ScrambleText';
 
 export function PinGate({
   pinEnabled,
@@ -20,16 +22,19 @@ export function PinGate({
     return (
       <div className="flex min-h-[100dvh] items-center justify-center p-4">
         <motion.div
-          initial={{ opacity: 0, y: 12 }}
+          initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="w-full max-w-sm rounded-[22px] card-surface p-7 text-center"
+          className="relative w-full max-w-sm rounded-xl card-surface p-7 text-center"
         >
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-muted)]">
+          <CornerBrackets tone="active" size={8} hoverBright={false} />
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--surface-2)] text-[var(--text-muted)]">
             <Lock className="h-5 w-5" />
           </div>
-          <h1 className="mt-4 text-lg font-semibold tracking-tight">This room is private</h1>
-          <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">
-            Scan the host&apos;s QR code or open the full invite link to join.
+          <h1 className="mt-4 font-mono text-sm font-semibold uppercase tracking-[0.16em]">
+            <ScrambleText text="PRIVATE CHANNEL" duration={320} />
+          </h1>
+          <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)]">
+            Scan the host&apos;s QR code or open the full invite link with its room key to join.
           </p>
         </motion.div>
       </div>
@@ -103,16 +108,19 @@ export function PinGate({
   return (
     <div className="flex min-h-[100dvh] items-center justify-center p-4">
       <motion.div
-        initial={{ opacity: 0, y: 12 }}
+        initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-sm rounded-[22px] card-surface p-7 text-center"
+        className="relative w-full max-w-sm rounded-xl card-surface p-7 text-center"
       >
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl accent-gradient text-white shadow-lg">
+        <CornerBrackets tone="active" size={8} hoverBright={false} />
+        <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-lg btn-primary">
           <Lock className="h-5 w-5" />
         </div>
-        <h1 className="mt-4 text-lg font-semibold tracking-tight">Enter room PIN</h1>
+        <h1 className="mt-4 font-mono text-sm font-semibold uppercase tracking-[0.16em]">
+          <ScrambleText text="ACCESS KEY REQUIRED" duration={340} />
+        </h1>
         <p className="mt-1.5 text-xs text-[var(--text-muted)]">
-          Ask the host for the 6-digit code shown in their terminal.
+          Enter the 6-digit PIN printed in the host terminal.
         </p>
 
         <motion.div
@@ -137,13 +145,13 @@ export function PinGate({
               onKeyDown={(e) => handleKeyDown(i, e)}
               onPaste={handlePaste}
               aria-label={`PIN digit ${i + 1}`}
-              className="h-12 w-10 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-2)] text-center font-mono text-lg font-semibold tabular-nums text-[var(--text)] transition focus:border-[var(--accent-1)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-1)]/30 sm:h-13 sm:w-11"
+              className="h-12 w-10 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-2)] text-center font-mono text-lg font-semibold tabular-nums text-[var(--text)] transition focus:border-[var(--text)] focus:outline-none sm:h-13 sm:w-11"
             />
           ))}
         </motion.div>
 
         {error && (
-          <div className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-[#ff5a3c]/30 bg-[#ff5a3c]/12 px-3 py-1 text-xs text-[#ff7359]">
+          <div className="mt-4 inline-flex items-center gap-1.5 rounded-md border border-[#ff3b1f]/40 bg-[#ff3b1f]/12 px-3 py-1 font-mono text-[11px] text-[#ff5a42]">
             <ShieldAlert className="h-3.5 w-3.5" />
             <span>{error}</span>
           </div>

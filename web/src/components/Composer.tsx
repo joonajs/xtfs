@@ -53,12 +53,14 @@ export function Composer({
     e.target.value = '';
   };
 
+  const canSend = Boolean(text.trim()) && !sending;
+
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 px-3 pb-[calc(12px+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pb-[calc(20px+env(safe-area-inset-bottom))]">
-      <div className="pointer-events-auto mx-auto max-w-[720px]">
+      <div data-shatter className="pointer-events-auto mx-auto max-w-[720px]">
         <div
-          className={`flex items-end gap-2 rounded-[20px] glass-surface p-2 shadow-[var(--shadow-float)] transition-colors ${
-            burn ? 'border-[#ff5a3c]/45' : 'border-[var(--border-strong)]'
+          className={`flex items-end gap-1.5 rounded-xl glass-surface p-1.5 shadow-[var(--shadow-float)] transition-colors ${
+            burn ? 'border-[#ff3b1f]/55' : 'border-[var(--border-strong)]'
           }`}
         >
           <input
@@ -74,10 +76,19 @@ export function Composer({
             onClick={() => fileInputRef.current?.click()}
             title="Attach files"
             aria-label="Attach files"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[var(--text-muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--text)] active:scale-95 cursor-pointer"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--text)] active:scale-95 cursor-pointer"
           >
             <Paperclip className="h-[18px] w-[18px]" />
           </button>
+
+          <span
+            aria-hidden="true"
+            className={`hidden sm:flex h-11 items-center pl-1 font-mono text-xs font-bold select-none ${
+              burn ? 'text-[#ff3b1f]' : 'text-[var(--text-subtle)]'
+            }`}
+          >
+            &gt;
+          </span>
 
           <textarea
             ref={textareaRef}
@@ -87,38 +98,39 @@ export function Composer({
             onKeyDown={handleKeyDown}
             placeholder={
               burn
-                ? 'Paste secret text or link (burns after read)…'
+                ? 'Secret text or link (burns after read)…'
                 : 'Paste text, a link, or code…'
             }
-            className="code-scroll max-h-[150px] min-h-[44px] flex-1 resize-none bg-transparent py-2.5 text-sm leading-5 text-[var(--text)] placeholder:text-[var(--text-subtle)] focus:outline-none"
+            className="code-scroll max-h-[150px] min-h-[44px] flex-1 resize-none bg-transparent px-1.5 py-2.5 text-sm leading-5 text-[var(--text)] placeholder:text-[var(--text-subtle)] focus:outline-none"
           />
 
           <button
             type="button"
             onClick={onToggleBurn}
             aria-pressed={burn}
-            title={burn ? 'Burn after read: ON' : 'Burn after read: OFF'}
+            title={burn ? 'Burn after read: ARMED' : 'Burn after read: OFF'}
             aria-label="Toggle burn after read"
-            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition active:scale-95 cursor-pointer ${
+            className={`flex h-11 min-w-[44px] shrink-0 items-center justify-center gap-1 rounded-lg border px-2 font-mono text-[10px] font-semibold uppercase tracking-wider transition active:scale-95 cursor-pointer ${
               burn
-                ? 'border-[#ff5a3c]/45 bg-[#ff5a3c]/16 text-[#ff5a3c]'
+                ? 'border-[#ff3b1f]/55 bg-[#ff3b1f]/15 text-[#ff5a42]'
                 : 'border-transparent text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]'
             }`}
           >
-            <Flame className="h-[18px] w-[18px]" />
+            <Flame className="h-4 w-4" />
+            {burn && <span className="hidden sm:inline">1×</span>}
           </button>
 
           <button
             type="button"
             onClick={() => void submit()}
-            disabled={!text.trim() || sending}
+            disabled={!canSend}
             aria-label="Send"
-            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white transition active:scale-95 ${
-              text.trim() && !sending
+            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition active:scale-95 ${
+              canSend
                 ? burn
-                  ? 'bg-[#ff5a3c] hover:opacity-95 cursor-pointer'
-                  : 'accent-gradient hover:opacity-95 cursor-pointer'
-                : 'bg-[var(--surface-3)] text-[var(--text-subtle)] opacity-60 cursor-not-allowed'
+                  ? 'bg-[#ff3b1f] text-white hover:opacity-95 cursor-pointer'
+                  : 'btn-primary hover:opacity-90 cursor-pointer'
+                : 'bg-[var(--surface-3)] text-[var(--text-subtle)] opacity-55 cursor-not-allowed'
             }`}
           >
             <ArrowUp className="h-[18px] w-[18px]" />

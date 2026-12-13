@@ -3,6 +3,7 @@ import { formatBytes, getExtensionBadge, middleEllipsis } from '../../lib/format
 import type { RoomItem } from '../../lib/types';
 import { BurnBadge } from '../BurnBadge';
 import { CardMeta } from './CardMeta';
+import { CardShell } from './CardShell';
 
 export function FileCard({
   item,
@@ -13,34 +14,27 @@ export function FileCard({
   nowMs: number;
   onDelete: (id: string) => void;
 }) {
-  const { ext, palette } = getExtensionBadge(item.name);
+  const { ext } = getExtensionBadge(item.name);
   const dlUrl = `/api/files/${encodeURIComponent(item.id)}?dl=1`;
 
   return (
-    <div className="group rounded-[18px] card-surface p-4">
+    <CardShell itemId={item.id} burn={item.burn}>
       {item.burn && (
         <div className="mb-3">
           <BurnBadge />
         </div>
       )}
 
-      <div className="flex items-center gap-3.5">
-        <div
-          style={{
-            backgroundColor: palette.bg,
-            color: palette.fg,
-            borderColor: palette.border,
-          }}
-          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border font-mono text-[11px] font-bold tracking-wider"
-        >
+      <div className="flex items-center gap-3">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--surface-2)] font-mono text-[10px] font-bold tracking-wider text-[var(--text)]">
           {ext}
         </div>
 
         <div className="min-w-0 flex-1">
           <p title={item.name} className="truncate text-sm font-medium text-[var(--text)]">
-            {middleEllipsis(item.name, 34)}
+            {middleEllipsis(item.name, 32)}
           </p>
-          <p className="mt-0.5 text-xs tabular-nums text-[var(--text-muted)]">
+          <p className="mt-0.5 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
             {formatBytes(item.size)}
           </p>
         </div>
@@ -48,14 +42,14 @@ export function FileCard({
         <a
           href={dlUrl}
           download={item.name}
-          className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-medium transition active:scale-[0.98] ${
+          className={`inline-flex h-11 sm:h-9 shrink-0 items-center gap-1.5 rounded-lg px-3.5 font-mono text-[11px] font-semibold uppercase tracking-wider transition active:scale-[0.98] ${
             item.burn
-              ? 'border border-[#ff5a3c]/40 bg-[#ff5a3c]/15 text-[#ff7359] hover:bg-[#ff5a3c]/25'
-              : 'border border-[var(--border-strong)] bg-[var(--surface-2)] text-[var(--text)] hover:bg-[var(--surface-3)]'
+              ? 'bg-[#ff3b1f] text-white hover:opacity-95'
+              : 'btn-primary hover:opacity-90'
           }`}
         >
           {item.burn ? <Flame className="h-3.5 w-3.5" /> : <Download className="h-3.5 w-3.5" />}
-          <span>{item.burn ? 'Download once' : 'Save'}</span>
+          <span>{item.burn ? '1× Save' : 'Save'}</span>
         </a>
       </div>
 
@@ -66,6 +60,6 @@ export function FileCard({
         hideDownload={item.burn}
         onDelete={onDelete}
       />
-    </div>
+    </CardShell>
   );
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { BurnBurst, ShatterRect } from '../components/AsciiExplosionCanvas';
 import {
   ApiError,
   UnauthorizedError,
@@ -6,6 +7,7 @@ import {
   copyToClipboard,
   createTextItem,
   deleteItem,
+  destroyRoom,
   fetchRoomState,
   submitPin,
   uploadFileWithProgress,
@@ -18,12 +20,25 @@ export type RoomStatus =
   | { kind: 'loading' }
   | { kind: 'unauthorized'; pinEnabled: boolean }
   | { kind: 'ready' }
-  | { kind: 'closed' };
+  | { kind: 'closed'; shatterRects: ShatterRect[] };
 
 function makeTempId(): string {
   const bytes = new Uint8Array(6);
   crypto.getRandomValues(bytes);
   return 'up_' + Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function captureShatterRects(): ShatterRect[] {
+  if (typeof document === 'undefined') return [];
+  const nodes = document.querySelectorAll('[data-shatter]');
+  const rects: ShatterRect[] = [];
+  nodes.forEach((el) => {
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) {
+      rects.push({ left: r.left, top: r.top, width: r.width, height: r.height });
+    }
+  });
+  return rects;
 }
 
 export function useRoom() {
@@ -35,37 +50,46 @@ export function useRoom() {
   const [uploads, setUploads] = useState<UploadTask[]>([]);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [burnedIds, setBurnedIds] = useState<Set<string>>(() => new Set());
+  const [burnBursts, setBurnBursts] = useState<BurnBurst[]>([]);
   const [revealedBurnText, setRevealedBurnText] = useState<Record<string, string>>({});
 
   const knownPeersRef = useRef<Set<string>>(new Set());
   const itemsRef = useRef<RoomItem[]>([]);
   itemsRef.current = items;
+  const closedRef = useRef(false);
+
+  const triggerClosed = useCallback(() => {
+    if (closedRef.current) return;
+    closedRef.current = true;
+    const rects = captureShatterRects();
+    setStatus({ kind: 'closed', shatterRects: rects });
+  }, []);
 
   const pushToast = useCallback((text: string, tone: ToastMessage['tone'] = 'default') => {
     const id = makeTempId();
     setToasts((prev) => [...prev.slice(-2), { id, text, tone }]);
     window.setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 2800);
+    }, 2600);
   }, []);
 
   const loadState = useCallback(async () => {
     try {
       const data = await fetchRoomState();
       setRoom(data.room);
-      // Newest first
       setItems([...data.items].sort((a, b) => b.createdAt - a.createdAt));
       setPeers(data.peers);
       knownPeersRef.current = new Set(data.peers.map((p) => p.peerId));
+      closedRef.current = false;
       setStatus({ kind: 'ready' });
     } catch (err) {
       if (err instanceof UnauthorizedError) {
         setStatus({ kind: 'unauthorized', pinEnabled: err.pinEnabled });
       } else {
-        setStatus({ kind: 'closed' });
+        triggerClosed();
       }
     }
-  }, []);
+  }, [triggerClosed]);
 
   useEffect(() => {
     void loadState();
@@ -99,6 +123,19 @@ export function useRoom() {
             const existing = itemsRef.current.find((i) => i.id === ev.id);
             if (ev.reason === 'burned') {
               setBurnedIds((prev) => new Set(prev).add(ev.id));
+              const el = document.querySelector(`[data-item-id="${CSS.escape(ev.id)}"]`);
+              if (el) {
+                const r = el.getBoundingClientRect();
+                if (r.width > 0 && r.height > 0) {
+                  setBurnBursts((prev) => [
+                    ...prev.slice(-6),
+                    {
+                      id: ev.id,
+                      rect: { left: r.left, top: r.top, width: r.width, height: r.height },
+                    },
+                  ]);
+                }
+              }
               if (existing) {
                 pushToast(`${existing.name} burned`, 'burn');
               }
@@ -111,18 +148,18 @@ export function useRoom() {
             break;
           }
           case 'room:closed': {
-            setStatus({ kind: 'closed' });
+            triggerClosed();
             break;
           }
         }
       },
       onPermanentDisconnect: () => {
-        setStatus({ kind: 'closed' });
+        triggerClosed();
       },
     });
 
     return () => socket.dispose();
-  }, [status.kind, identity, pushToast]);
+  }, [status.kind, identity, pushToast, triggerClosed]);
 
   const unlockWithPin = useCallback(
     async (pin: string) => {
@@ -249,6 +286,15 @@ export function useRoom() {
     [pushToast],
   );
 
+  const triggerRoomDestroy = useCallback(async () => {
+    triggerClosed();
+    try {
+      await destroyRoom();
+    } catch {
+      // Room may already be shutting down
+    }
+  }, [triggerClosed]);
+
   return {
     identity,
     status,
@@ -258,6 +304,7 @@ export function useRoom() {
     uploads,
     toasts,
     burnedIds,
+    burnBursts,
     revealedBurnText,
     unlockWithPin,
     sendText,
@@ -267,5 +314,6 @@ export function useRoom() {
     revealBurnText,
     copyText,
     pushToast,
+    triggerRoomDestroy,
   };
 }

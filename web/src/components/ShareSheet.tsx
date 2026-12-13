@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Check, Copy, Share2, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { CornerBrackets } from './CornerBrackets';
+import { ScrambleText } from './ScrambleText';
 
 export function ShareSheet({
   open,
@@ -25,7 +27,7 @@ export function ShareSheet({
         if (data?.url) setShareUrl(data.url);
       })
       .catch(() => {
-        // fallback to window.location.href
+        // fallback
       });
   }, [open]);
 
@@ -54,7 +56,7 @@ export function ShareSheet({
         url: shareUrl,
       });
     } catch {
-      // user cancelled
+      // cancelled
     }
   };
 
@@ -65,45 +67,47 @@ export function ShareSheet({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.16 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-md"
+          transition={{ duration: 0.15 }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
           onClick={onClose}
         >
           <motion.div
             role="dialog"
             aria-modal="true"
             aria-labelledby="share-sheet-title"
-            initial={{ opacity: 0, scale: 0.94, y: 12 }}
+            initial={{ opacity: 0, scale: 0.96, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 8 }}
-            transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+            exit={{ opacity: 0, scale: 0.96, y: 8 }}
+            transition={{ type: 'spring', stiffness: 400, damping: 32 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-[22px] border border-[var(--border-strong)] bg-[var(--surface-1)] p-6 shadow-[var(--shadow-float)]"
+            className="relative w-full max-w-sm rounded-xl border border-[var(--border-strong)] bg-[var(--surface-1)] p-6 shadow-[var(--shadow-float)]"
           >
+            <CornerBrackets tone="active" size={8} hoverBright={false} />
+
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
-                  Invite device
+                <p className="font-mono text-[10px] font-medium uppercase tracking-[0.2em] text-[var(--text-muted)]">
+                  // PAIR DEVICE
                 </p>
                 <h2
                   id="share-sheet-title"
-                  className="mt-0.5 text-lg font-semibold tracking-tight text-[var(--text)]"
+                  className="mt-1 font-mono text-base font-semibold tracking-tight text-[var(--text)]"
                 >
-                  {roomName}
+                  <ScrambleText text={roomName} duration={260} />
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Close share sheet"
-                className="flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-muted)] transition hover:text-[var(--text)] cursor-pointer"
+                className="flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-muted)] transition hover:text-[var(--text)] cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             <div className="mt-5 flex justify-center">
-              <div className="rounded-2xl bg-white p-3.5 shadow-inner ring-1 ring-black/5">
+              <div className="rounded-xl border border-black/10 bg-white p-3.5 shadow-inner">
                 <img
                   src="/api/qr.svg"
                   alt="Room QR code"
@@ -112,18 +116,18 @@ export function ShareSheet({
               </div>
             </div>
 
-            <p className="mt-4 text-center text-xs text-[var(--text-muted)]">
-              Scan on phone or tablet on the same Wi-Fi to join live.
+            <p className="mt-4 text-center font-mono text-[11px] text-[var(--text-muted)]">
+              SCAN ON SAME LAN TO LINK PEER
             </p>
 
-            <div className="mt-4 flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-1.5 pl-3">
+            <div className="mt-4 flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-1.5 pl-3">
               <span className="min-w-0 flex-1 truncate font-mono text-xs text-[var(--text-muted)]">
                 {shareUrl}
               </span>
               <button
                 type="button"
                 onClick={handleCopy}
-                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg accent-gradient px-3 text-xs font-medium text-white transition hover:opacity-95 active:scale-[0.98] cursor-pointer"
+                className="inline-flex h-10 sm:h-8 shrink-0 items-center gap-1.5 rounded-md btn-primary px-3 font-mono text-[11px] font-semibold uppercase tracking-wider transition hover:opacity-90 active:scale-[0.98] cursor-pointer"
               >
                 {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                 <span>{copied ? 'Copied' : 'Copy'}</span>
@@ -134,10 +138,10 @@ export function ShareSheet({
               <button
                 type="button"
                 onClick={() => void handleNativeShare()}
-                className="mt-2.5 flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-xs font-medium text-[var(--text)] transition hover:bg-[var(--surface-3)] cursor-pointer"
+                className="mt-2.5 flex h-11 sm:h-9 w-full items-center justify-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] font-mono text-[11px] uppercase tracking-wider text-[var(--text)] transition hover:bg-[var(--surface-3)] cursor-pointer"
               >
                 <Share2 className="h-3.5 w-3.5" />
-                <span>Share via system sheet</span>
+                <span>System share</span>
               </button>
             )}
           </motion.div>

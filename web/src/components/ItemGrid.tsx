@@ -56,10 +56,10 @@ export function ItemGrid({
           <motion.div
             key={task.tempId}
             layout
-            initial={{ opacity: 0, y: 12, scale: 0.96 }}
+            initial={{ opacity: 0, y: 10, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.94 }}
-            transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+            exit={{ opacity: 0, scale: 0.95 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
             className="mb-4 break-inside-avoid"
           >
             <UploadingCard task={task} onDismiss={onDismissUpload} />
@@ -72,23 +72,23 @@ export function ItemGrid({
             <motion.div
               key={item.id}
               layout
-              initial={{ opacity: 0, y: 12, scale: 0.96 }}
+              initial={{ opacity: 0, y: 10, scale: 0.97 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={
                 isBurned
                   ? {
                       opacity: 0,
-                      scale: 0.9,
-                      filter: 'blur(8px)',
-                      transition: { duration: 0.34, ease: 'easeOut' },
+                      scale: 0.92,
+                      filter: 'blur(6px)',
+                      transition: { duration: 0.24, ease: 'easeOut' },
                     }
                   : {
                       opacity: 0,
-                      scale: 0.94,
-                      transition: { duration: 0.18 },
+                      scale: 0.95,
+                      transition: { duration: 0.16 },
                     }
               }
-              transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
               className="mb-4 break-inside-avoid"
             >
               {item.kind === 'text' ? (

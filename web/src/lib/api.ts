@@ -99,6 +99,16 @@ export async function burnTextItem(id: string): Promise<string> {
   return data.text;
 }
 
+export async function destroyRoom(): Promise<void> {
+  const res = await fetch('/api/destroy', {
+    method: 'POST',
+    credentials: 'same-origin',
+  });
+  if (!res.ok) {
+    throw new ApiError(res.status, await parseErrorMessage(res, 'Failed to destroy room'));
+  }
+}
+
 export function uploadFileWithProgress(
   file: File,
   burn: boolean,

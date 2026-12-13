@@ -30,10 +30,10 @@ export function CardMeta({
   };
 
   return (
-    <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--border)] pt-2.5 text-[11px] text-[var(--text-muted)]">
+    <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--border)] pt-2.5 font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
       <div className="flex min-w-0 items-center gap-1.5">
-        <span className="truncate font-medium text-[var(--text-muted)]">{item.from.device}</span>
-        <span className="text-[var(--text-subtle)]">·</span>
+        <span className="truncate">{item.from.device}</span>
+        <span className="text-[var(--text-subtle)]">//</span>
         <span className="shrink-0 tabular-nums text-[var(--text-subtle)]">
           {formatRelativeTime(item.createdAt, nowMs)}
         </span>
@@ -46,7 +46,7 @@ export function CardMeta({
             onClick={handleCopy}
             title="Copy"
             aria-label="Copy"
-            className="flex h-11 w-11 sm:h-7 sm:w-7 items-center justify-center rounded-lg text-[var(--text-muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--text)] cursor-pointer"
+            className="flex h-11 w-11 sm:h-7 sm:w-7 items-center justify-center rounded-md text-[var(--text-muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--text)] cursor-pointer"
           >
             {copied ? (
               <Check className="h-3.5 w-3.5 text-[var(--live)]" />
@@ -62,7 +62,7 @@ export function CardMeta({
             download={item.name}
             title="Download"
             aria-label={`Download ${item.name}`}
-            className="flex h-11 w-11 sm:h-7 sm:w-7 items-center justify-center rounded-lg text-[var(--text-muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
+            className="flex h-11 w-11 sm:h-7 sm:w-7 items-center justify-center rounded-md text-[var(--text-muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
           >
             <Download className="h-3.5 w-3.5" />
           </a>
@@ -73,7 +73,7 @@ export function CardMeta({
           onClick={() => onDelete(item.id)}
           title="Delete"
           aria-label={`Delete ${item.name}`}
-          className="flex h-11 w-11 sm:h-7 sm:w-7 items-center justify-center rounded-lg text-[var(--text-muted)] transition hover:bg-[#ff5a3c]/15 hover:text-[#ff5a3c] cursor-pointer"
+          className="flex h-11 w-11 sm:h-7 sm:w-7 items-center justify-center rounded-md text-[var(--text-muted)] transition hover:bg-[#ff3b1f]/15 hover:text-[#ff3b1f] cursor-pointer"
         >
           <Trash2 className="h-3.5 w-3.5" />
         </button>

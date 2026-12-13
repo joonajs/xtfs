@@ -24,20 +24,20 @@ export function TtlRing({ expiresAt }: { expiresAt: number }) {
 
   const progress = Math.max(0, Math.min(1, remaining / initialTotalRef.current));
   const urgent = remaining <= 60_000;
-  const r = 7;
+  const r = 6.5;
   const circumference = 2 * Math.PI * r;
   const dashOffset = circumference * (1 - progress);
 
   return (
     <div
       title="Time until room self-destructs"
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium tabular-nums transition-colors ${
+      className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 font-mono text-[11px] font-medium tabular-nums transition-colors ${
         urgent
-          ? 'border-[#ff5a3c]/40 bg-[#ff5a3c]/12 text-[#ff7359]'
+          ? 'border-[#ff3b1f]/45 bg-[#ff3b1f]/12 text-[#ff5a42]'
           : 'border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-muted)]'
       }`}
     >
-      <svg className="h-4 w-4 -rotate-90" viewBox="0 0 18 18" aria-hidden="true">
+      <svg className="h-3.5 w-3.5 -rotate-90" viewBox="0 0 18 18" aria-hidden="true">
         <circle
           cx="9"
           cy="9"
@@ -54,7 +54,6 @@ export function TtlRing({ expiresAt }: { expiresAt: number }) {
           fill="none"
           stroke="currentColor"
           strokeWidth="2"
-          strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={dashOffset}
         />

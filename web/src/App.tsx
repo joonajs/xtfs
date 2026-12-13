@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { MotionConfig } from 'motion/react';
+import { AsciiBurnBurst } from './components/AsciiExplosionCanvas';
 import { Composer } from './components/Composer';
 import { DropOverlay } from './components/DropOverlay';
 import { EmptyState } from './components/EmptyState';
@@ -22,6 +23,7 @@ export function App() {
     uploads,
     toasts,
     burnedIds,
+    burnBursts,
     revealedBurnText,
     unlockWithPin,
     sendText,
@@ -30,6 +32,7 @@ export function App() {
     removeItem,
     revealBurnText,
     copyText,
+    triggerRoomDestroy,
   } = useRoom();
 
   const [shareOpen, setShareOpen] = useState(false);
@@ -41,7 +44,6 @@ export function App() {
   const burnRef = useRef(burn);
   burnRef.current = burn;
 
-  // Global drag-and-drop
   useEffect(() => {
     if (status.kind !== 'ready') return;
 
@@ -91,7 +93,6 @@ export function App() {
     };
   }, [status.kind, uploadFiles]);
 
-  // Global Cmd/Ctrl+V paste (files/images or plain text when not focused inside an input)
   useEffect(() => {
     if (status.kind !== 'ready') return;
 
@@ -125,14 +126,15 @@ export function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="relative min-h-[100dvh]">
-        {/* Ambient lighting + subtle grain */}
-        <div className="ambient-glow pointer-events-none fixed inset-0 z-0" aria-hidden="true" />
+        {/* Architectural dot matrix + horizon light + film grain */}
+        <div className="tech-grid pointer-events-none fixed inset-0 z-0" aria-hidden="true" />
+        <div className="horizon-glow pointer-events-none fixed inset-0 z-0" aria-hidden="true" />
         <div className="grain-overlay pointer-events-none fixed inset-0 z-0" aria-hidden="true" />
 
         <div className="relative z-10">
           {status.kind === 'loading' && (
             <div className="flex min-h-[100dvh] items-center justify-center">
-              <div className="h-6 w-6 animate-spin rounded-full border-2 border-[var(--border-strong)] border-t-[var(--accent-1)]" />
+              <div className="h-5 w-5 animate-spin rounded-full border-2 border-[var(--border-strong)] border-t-[var(--text)]" />
             </div>
           )}
 
@@ -140,7 +142,7 @@ export function App() {
             <PinGate pinEnabled={status.pinEnabled} onSubmitPin={unlockWithPin} />
           )}
 
-          {status.kind === 'closed' && <RoomClosed />}
+          {status.kind === 'closed' && <RoomClosed shatterRects={status.shatterRects} />}
 
           {status.kind === 'ready' && room && (
             <>
@@ -149,21 +151,24 @@ export function App() {
                 peers={peers}
                 myPeerId={identity.peerId}
                 onOpenShare={() => setShareOpen(true)}
+                onDestroyRoom={() => void triggerRoomDestroy()}
               />
 
-              {/* Compact mobile peer strip */}
               {peers.length > 0 && (
                 <div className="mx-auto flex max-w-6xl items-center justify-between px-4 pt-3 sm:hidden">
                   <PeerStack peers={peers} myPeerId={identity.peerId} />
-                  <span className="text-[11px] tabular-nums text-[var(--text-muted)]">
-                    {peers.length} {peers.length === 1 ? 'device' : 'devices'} live
+                  <span className="font-mono text-[10px] uppercase tracking-wider tabular-nums text-[var(--text-muted)]">
+                    {peers.length} {peers.length === 1 ? 'peer' : 'peers'}
                   </span>
                 </div>
               )}
 
               <main className="mx-auto max-w-6xl px-4 pb-36 pt-5 sm:px-6 sm:pt-7">
                 {items.length === 0 && uploads.length === 0 ? (
-                  <EmptyState onPickFiles={() => fileInputRef.current?.click()} />
+                  <EmptyState
+                    armed={burn}
+                    onPickFiles={() => fileInputRef.current?.click()}
+                  />
                 ) : (
                   <ItemGrid
                     items={items}
@@ -193,7 +198,8 @@ export function App() {
                 onCopyLink={(url) => void copyText(url, 'Invite link copied')}
               />
 
-              <DropOverlay visible={dragging} />
+              <DropOverlay visible={dragging} burn={burn} />
+              <AsciiBurnBurst bursts={burnBursts} />
               <Toasts toasts={toasts} />
             </>
           )}
